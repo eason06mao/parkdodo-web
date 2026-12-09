@@ -97,7 +97,9 @@ PAYUNI_METHODS=Credit,ApplePay,GooglePay,SamsungPay,LinePay,JKoPay、ALERTS=on�
 - 網路建議改有線（IPC 目前用 Wi-Fi）。遠端工具：建議 RDP＋Tailscale，Chrome 遠端桌面備用；AnyDesk 免費版不能商用。
 
 ## 八、暫緩（等看過現場）
-- 出口掃碼自動帶出車牌、柱子 QR Code 改良。
+- **兩站沒有螢幕（12/10 業主確認）**：全線上繳費，只靠柱子／告示上的固定 QR Code；觸控螢幕（Kiosk）之後再規劃。
+  出口顯示卡不會顯示 QR Code（種子資料裡的 qr 能力不使用）。
+- 構想：出口車道旁貼「該車道專用」QR Code（例 /pay?site=TXG001&lane=OUT-1），掃了自動帶出剛在該出口辨識到的車牌。等看過現場。
 - 後台改版（設計稿已有：Main／Vehicle／Mobile／Monitor）。
 
 ## 九、計費規則
