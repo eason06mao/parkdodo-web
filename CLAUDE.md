@@ -56,6 +56,9 @@
 | 說明 | | `docs/production.md` |
 
 正式站目前：統一金流仍為測試區（sandbox）、尚未設定正式金鑰與離線通知。
+⚠️ **兩台 IPC 目前接測試站：上線前測試站資料庫（parkdodo-staging-db）不可停止。** 12/3 業主停掉省錢，導致兩台 IPC 收到 500、
+後台打不開、離線通知也寄不出（12/10 重新啟動後恢復）。上線、IPC 改接正式站後才可停。
+service@parkdodo.tw 已在 Gandi 網頁信箱設定轉寄給兩個 Gmail（12/9），轉寄是否送達待確認。
 網域（11/15）：Google 已驗證 parkdodo.tw；Cloud Run 網址對應已建；Gandi DNS：A @ 216.239.32.21（Gandi 介面一筆只能一個值，
 其餘 3 個 A 與 AAAA 暫不加，不影響使用）、CNAME www/pay/admin/staging → ghs.googlehosted.com.；
 信箱相關記錄（MX、SPF、DMARC、gm1–3、mailsa、webmail、SRV、google-site-verification）不可動。
