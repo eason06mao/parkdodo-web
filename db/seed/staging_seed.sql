@@ -85,3 +85,8 @@ INSERT INTO fee_rate_versions (id, site_id, version_no, rules, effective_from, a
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;
+
+-- 兩站實際約 30 格（業主 2026-11-15 提供）。只修正仍是早期示範值的資料，後台改過的不動。
+UPDATE sites SET total_spaces = 30 WHERE code IN ('TXG001', 'TXG002') AND total_spaces IN (0, 52);
+UPDATE sites SET address = '408臺中市南屯區惠中里大墩十二街458號' WHERE code = 'TXG001' AND (address LIKE '%示範%' OR address LIKE '%待補%');
+UPDATE sites SET address = '433臺中市沙鹿區竹林里中山路128-33號' WHERE code = 'TXG002' AND (address LIKE '%示範%' OR address LIKE '%待補%');

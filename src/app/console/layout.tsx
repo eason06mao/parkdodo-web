@@ -2,6 +2,7 @@ import { PersonaSwitcher } from "@/components/PersonaSwitcher";
 import { Sidebar } from "@/components/Sidebar";
 import { getCurrentUser } from "@/lib/auth";
 import { getIncidents } from "@/lib/data";
+import { dbConfigured } from "@/lib/db";
 import { mockPersonas } from "@/lib/mock/tenancy";
 import { accentVars } from "@/lib/branding";
 import { brandForUser, editableOrgs } from "@/lib/brandingServer";
@@ -10,7 +11,10 @@ import { can } from "@/lib/permissions";
 export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
   const [incidents, user] = await Promise.all([getIncidents(), getCurrentUser()]);
   const brand = await brandForUser(user);
-  const open = incidents.filter((i) => i.status === "open").length; // 待處理（未認領）
+  const live = dbConfigured();
+  const prod = !!process.env.ADMIN_GATE;   // 正式站：共用後台帳密，不顯示預覽身分切換
+  // 例外處理還沒接資料庫：有資料庫時不顯示示範件數
+  const open = live ? 0 : incidents.filter((i) => i.status === "open").length; // 待處理（未認領）
   const hidden = [
     !can(user, "site.view") && "/console/sites",
     !can(user, "user.manage_org") && "/console/accounts",
@@ -18,12 +22,14 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   ].filter(Boolean) as string[];
   return (
     <>
-      <div className="pd-mock-banner" role="note">
-        模擬環境・Mock 資料，未連接設備、金流與資料庫
-        <PersonaSwitcher current={user.id} options={mockPersonas.map((p) => ({ id: p.id, label: p.label }))} />
-      </div>
+      {!prod && (
+        <div className="pd-mock-banner" role="note">
+          {live ? "測試站・已連接資料庫與工控機，金流為測試模式" : "模擬環境・Mock 資料，未連接設備、金流與資料庫"}
+          <PersonaSwitcher current={user.id} options={mockPersonas.map((p) => ({ id: p.id, label: p.label }))} />
+        </div>
+      )}
       <div className="pd-app" style={accentVars(brand.accentColor) as React.CSSProperties}>
-        <Sidebar openIncidents={open} hidden={hidden} userName={user.name} userRole={user.label} brand={brand} />
+        <Sidebar openIncidents={open} hidden={hidden} userName={prod ? "共用管理帳號" : user.name} userRole={prod ? "正式站" : user.label} brand={brand} />
         {children}
       </div>
     </>
