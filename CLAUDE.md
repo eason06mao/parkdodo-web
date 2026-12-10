@@ -22,9 +22,16 @@
   - 台中沙鹿停車場：統編 61082892，代號 **TXG002**
   - 南屯：408臺中市南屯區惠中里大墩十二街458號；沙鹿：433臺中市沙鹿區竹林里中山路128-33號。
     兩站 24 小時、約 30 格。車道數待確認。「中航站」只是早期示範資料。
-- 電子發票字軌：兩站 2026 年 11–12 月已配號（各 50 本）。加值中心尚未決定（關貿或統一金流）。
+- 電子發票字軌：兩站 2026 年 11–12 月已配號（各 50 本）。加值中心：**決定用統一金流＋光貿**（11/25；會計同意，關貿申請擱置，字軌只授權給光貿）。
+  流程：統一金流後台註冊光貿（兩站各自統編）→ 財政部平台授權光貿下載配號 → 統一金流綁 APP KEY → 系統付款帶 TradeInvoice=1。
+  月租、現場人工收款等不經統一金流的收入，在光貿網頁後台手動開立。統一金流文件只有 TradeInvoice 參數，載具欄位待確認（先在測試商店測）。
 - 時程：IPC 11/13 到貨；**攝影機、柵欄、車牌辨識延到 11/20 到貨**（原訂 11/15）；月底正式上線。
-- 工控機：南屯 IPC 已安裝（配對測試站 TXG001）；**沙鹿 IPC 尚未安裝**。遠端：Tailscale 已安裝（11/15）。
+- 工控機：南屯 IPC（Tailscale 100.79.246.13）配對測試站 TXG001；沙鹿 IPC（Tailscale txg002-shalu、100.71.204.77）11/22 配對測試站 TXG002。
+  兩台都已設定：開機自動執行、Tailscale（Run unattended、關金鑰到期）、遠端桌面、Administrator 密碼、Defender、
+  **Windows 改每月手動更新**（AUOptions=2；業主醒著時遠端手動更新，更新後確認後台「工控機在線」）。
+  兩台出廠電腦名稱相同（CHINAMI-48III4P），沙鹿已改名；IPC 不登入 GitHub。
+  出廠預裝 hao123 綁架只在 Edge／Chrome 設定檔：用瀏覽器「重設設定」清除。
+  安裝方式：從已運作的 IPC 用檔案總管複製整個 D:\parkdodo\Edge（含 ICE DLL、settings.json），注意不要套兩層資料夾。
 - 網域：**parkdodo.tw**（Gandi 註冊）；公司信箱 **service@parkdodo.tw**（Gandi 信箱）。
 - 公司網站（統一金流審核需要）：首頁＋隱私權／退款與申訴／服務條款，內容只改 `src/lib/siteContent.ts`。
   **維護方式：業主口頭告訴 Claude 要改什麼 → Claude 開 PR → 業主合併並部署正式站**（11/15 決定）。
@@ -49,6 +56,9 @@
 | 說明 | | `docs/production.md` |
 
 正式站目前：統一金流仍為測試區（sandbox）、尚未設定正式金鑰與離線通知。
+⚠️ **兩台 IPC 目前接測試站：上線前測試站資料庫（parkdodo-staging-db）不可停止。** 12/3 業主停掉省錢，導致兩台 IPC 收到 500、
+後台打不開、離線通知也寄不出（12/10 重新啟動後恢復）。上線、IPC 改接正式站後才可停。
+service@parkdodo.tw 已在 Gandi 網頁信箱設定轉寄給兩個 Gmail（12/9），轉寄是否送達待確認。
 網域（11/15）：Google 已驗證 parkdodo.tw；Cloud Run 網址對應已建；Gandi DNS：A @ 216.239.32.21（Gandi 介面一筆只能一個值，
 其餘 3 個 A 與 AAAA 暫不加，不影響使用）、CNAME www/pay/admin/staging → ghs.googlehosted.com.；
 信箱相關記錄（MX、SPF、DMARC、gm1–3、mailsa、webmail、SRV、google-site-verification）不可動。
@@ -87,7 +97,9 @@ PAYUNI_METHODS=Credit,ApplePay,GooglePay,SamsungPay,LinePay,JKoPay、ALERTS=on�
 - 網路建議改有線（IPC 目前用 Wi-Fi）。遠端工具：建議 RDP＋Tailscale，Chrome 遠端桌面備用；AnyDesk 免費版不能商用。
 
 ## 八、暫緩（等看過現場）
-- 出口掃碼自動帶出車牌、柱子 QR Code 改良。
+- **兩站沒有螢幕（12/10 業主確認）**：全線上繳費，只靠柱子／告示上的固定 QR Code；觸控螢幕（Kiosk）之後再規劃。
+  出口顯示卡不會顯示 QR Code（種子資料裡的 qr 能力不使用）。
+- 構想：出口車道旁貼「該車道專用」QR Code（例 /pay?site=TXG001&lane=OUT-1），掃了自動帶出剛在該出口辨識到的車牌。等看過現場。
 - 後台改版（設計稿已有：Main／Vehicle／Mobile／Monitor）。
 
 ## 九、計費規則
