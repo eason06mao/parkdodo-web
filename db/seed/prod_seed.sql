@@ -73,7 +73,7 @@ WITH upd AS (
   UPDATE devices d SET ip_address = CASE WHEN l.direction = 'exit' THEN '192.168.56.100'::inet ELSE '192.168.55.100'::inet END
     FROM lanes l
    WHERE l.id = d.lane_id AND d.device_type = 'lpr_camera'
-     AND d.ip_address IN ('192.168.1.100', '192.168.1.101')
+     AND d.ip_address IN ('192.168.1.100', '192.168.1.101', '192.168.55.101')
      AND d.id IN ('00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000403',
                   '00000000-0000-4000-8000-000000000411', '00000000-0000-4000-8000-000000000413')
   RETURNING d.site_id)
