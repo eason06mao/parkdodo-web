@@ -31,11 +31,11 @@ ON CONFLICT (id) DO NOTHING;
 -- 柵欄由相機繼電器（IO1）控制；雷達「已通過」接相機 IO 輸入 1；FK 顯示卡接相機 RS-485（地址 100）
 INSERT INTO devices (id, site_id, lane_id, device_type, vendor, model, ip_address, rs485_address, connection, capabilities) VALUES
   ('00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000301',
-   'lpr_camera', 'ICE', '車牌辨識攝影機', '192.168.1.100', NULL, '{"gate_relay":0,"pass_io_input":1}', '{open_gate,io_input,rs485_passthrough}'),
+   'lpr_camera', 'ICE', '車牌辨識攝影機', '192.168.55.100', NULL, '{"gate_relay":0,"pass_io_input":1}', '{open_gate,io_input,rs485_passthrough}'),
   ('00000000-0000-4000-8000-000000000402', '00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000301',
    'led_voice_card', 'FK', '顯示語音卡', NULL, 100, '{"via_camera_485":true}', '{text,voice}'),
   ('00000000-0000-4000-8000-000000000403', '00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000302',
-   'lpr_camera', 'ICE', '車牌辨識攝影機', '192.168.1.101', NULL, '{"gate_relay":0,"pass_io_input":1}', '{open_gate,io_input,rs485_passthrough}'),
+   'lpr_camera', 'ICE', '車牌辨識攝影機', '192.168.55.101', NULL, '{"gate_relay":0,"pass_io_input":1}', '{open_gate,io_input,rs485_passthrough}'),
   ('00000000-0000-4000-8000-000000000404', '00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000302',
    'led_voice_card', 'FK', '顯示語音卡', NULL, 100, '{"via_camera_485":true}', '{text,voice,qr}')
 ON CONFLICT (id) DO NOTHING;
@@ -62,11 +62,11 @@ ON CONFLICT (id) DO NOTHING;
 WITH ins AS (
   INSERT INTO devices (id, site_id, lane_id, device_type, vendor, model, ip_address, rs485_address, connection, capabilities) VALUES
     ('00000000-0000-4000-8000-000000000411', '00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000311',
-     'lpr_camera', 'ICE', '車牌辨識攝影機', '192.168.1.100', NULL, '{"gate_relay":0,"pass_io_input":1}', '{open_gate,io_input,rs485_passthrough}'),
+     'lpr_camera', 'ICE', '車牌辨識攝影機', '192.168.55.100', NULL, '{"gate_relay":0,"pass_io_input":1}', '{open_gate,io_input,rs485_passthrough}'),
     ('00000000-0000-4000-8000-000000000412', '00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000311',
      'led_voice_card', 'FK', '顯示語音卡', NULL, 100, '{"via_camera_485":true}', '{text,voice}'),
     ('00000000-0000-4000-8000-000000000413', '00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000312',
-     'lpr_camera', 'ICE', '車牌辨識攝影機', '192.168.1.101', NULL, '{"gate_relay":0,"pass_io_input":1}', '{open_gate,io_input,rs485_passthrough}'),
+     'lpr_camera', 'ICE', '車牌辨識攝影機', '192.168.55.101', NULL, '{"gate_relay":0,"pass_io_input":1}', '{open_gate,io_input,rs485_passthrough}'),
     ('00000000-0000-4000-8000-000000000414', '00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000312',
      'led_voice_card', 'FK', '顯示語音卡', NULL, 100, '{"via_camera_485":true}', '{text,voice,qr}')
   ON CONFLICT (id) DO NOTHING
@@ -90,3 +90,16 @@ COMMIT;
 UPDATE sites SET total_spaces = 30 WHERE code IN ('TXG001', 'TXG002') AND total_spaces IN (0, 52);
 UPDATE sites SET address = '408臺中市南屯區惠中里大墩十二街458號' WHERE code = 'TXG001' AND (address LIKE '%示範%' OR address LIKE '%待補%');
 UPDATE sites SET address = '433臺中市沙鹿區竹林里中山路128-33號' WHERE code = 'TXG002' AND (address LIKE '%示範%' OR address LIKE '%待補%');
+
+-- 相機網段改 192.168.55.x（2026-12-12 南屯相機實際出廠 IP 為 192.168.55.100）：入口 .100、出口 .101。
+-- 只改仍是舊預設值（192.168.1.x）的相機，之後在後台改過的不會被蓋掉；有改到就讓該站工控機重新下載設定。
+WITH upd AS (
+  UPDATE devices d SET ip_address = CASE WHEN l.direction = 'exit' THEN '192.168.55.101'::inet ELSE '192.168.55.100'::inet END
+    FROM lanes l
+   WHERE l.id = d.lane_id AND d.device_type = 'lpr_camera'
+     AND d.ip_address IN ('192.168.1.100', '192.168.1.101')
+     AND d.id IN ('00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000403',
+                  '00000000-0000-4000-8000-000000000411', '00000000-0000-4000-8000-000000000413')
+  RETURNING d.site_id)
+UPDATE edge_gateways SET config_version = config_version + 1
+ WHERE status <> 'retired' AND site_id IN (SELECT site_id FROM upd);
