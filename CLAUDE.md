@@ -1,7 +1,7 @@
 # ParkDodo V2：專案需求與目前狀態（每次工作前先讀）
 
 > 這份是唯一的「目前狀態總表」。對話很長時會忘記細節，**以這份為準**；有變動就更新這份。
-> 最後更新：2026-11-15
+> 最後更新：2026-12-12
 
 ## 一、溝通與工作規則
 - **一律用繁體中文回覆**，用詞以業主看得懂為準（業主不是工程師）。
@@ -26,7 +26,8 @@
   流程：統一金流後台註冊光貿（兩站各自統編）→ 財政部平台授權光貿下載配號 → 統一金流綁 APP KEY → 系統付款帶 TradeInvoice=1。
   月租、現場人工收款等不經統一金流的收入，在光貿網頁後台手動開立。統一金流文件只有 TradeInvoice 參數，載具欄位待確認（先在測試商店測）。
 - 時程：IPC 11/13 到貨；**攝影機、柵欄、車牌辨識延到 11/20 到貨**（原訂 11/15）；月底正式上線。
-- 工控機：南屯 IPC（Tailscale 100.79.246.13）配對測試站 TXG001；沙鹿 IPC（Tailscale txg002-shalu、100.71.204.77）11/22 配對測試站 TXG002。
+- 工控機：南屯 IPC（Tailscale 100.79.246.13）TXG001；沙鹿 IPC（Tailscale txg002-shalu、100.71.204.77）TXG002。
+  **12/10 兩台都已改配對正式站**（`pair <碼> --url https://admin.parkdodo.tw`，配對碼與 --url 之間要空格），目前仍是模擬模式（simulate=true）。
   兩台都已設定：開機自動執行、Tailscale（Run unattended、關金鑰到期）、遠端桌面、Administrator 密碼、Defender、
   **Windows 改每月手動更新**（AUOptions=2；業主醒著時遠端手動更新，更新後確認後台「工控機在線」）。
   兩台出廠電腦名稱相同（CHINAMI-48III4P），沙鹿已改名；IPC 不登入 GitHub。
@@ -44,6 +45,14 @@
   IPC 本機不用資料庫（斷電安全）：設定副本 config.json、待上傳事件 outbox、日誌。
 - 設備：ICE 車牌辨識攝影機（64 位元 SDK DLL 已放進 Edge 資料夾）、FK 顯示語音卡（經攝影機 RS-485）、
   柵欄由攝影機繼電器控制、雷達「已通過」接攝影機 IO。
+  - 12/12 業主確認：現場是 **ICE** 相機，沿用現有 ICE SDK。廠商 12/11 給的兩個檔案**都不放進程式**：
+    ICE 客戶端只當「現場相機設定工具」；臻識（Vzenith）設定工具與現場無關，可能是廠商給錯。廠商的 yard/third HTTP 接口文件也不使用。
+  - 相機內建的白名單自動開閘、辨識後自動送字（顯示屏出現簡體亂碼）、自動語音，要用 ICE 設定工具關掉，改由 IPC 控制。
+  - 柵欄控制板 H02（直流無刷）：攝影機 OUT1 → UP＋12V；雷達 → VEHICLE DETECTOR。H02 沒有「到位」輸出，
+    「已通過」只能從雷達取（雷達能否同時接攝影機 IN1 待廠商確認）。
+  - FK 語音編號尚未寫進 settings.json 的 voices（目前只顯示文字）；Demo 工具預設：1 歡迎光臨、2 一路平安、11 請繳費、10 車位已滿，需實機確認。
+  - 沙鹿 IPC：Ethernet 4（接相機）設 192.168.1.200/24、InterfaceMetric 5（倉庫 Wi-Fi 也是 192.168.1.x）；
+    12/11 在 192.168.1.100 找不到相機，相機實際 IP 待用設定工具搜尋。
 - 金流：統一金流 PAYUNi UPP。測試商店 S036124799（測試區）。正式商店尚未開通。
 - IPC 硬體：AMI Aptio BIOS、IT8786 Super IO、4 個 Intel I226-V 網路孔。
 
@@ -55,9 +64,9 @@
 | 部署 | main 合併、自動檢查通過後自動部署 | Actions「部署正式站」手動 |
 | 說明 | | `docs/production.md` |
 
-正式站目前：統一金流仍為測試區（sandbox）、尚未設定正式金鑰與離線通知。
-⚠️ **兩台 IPC 目前接測試站：上線前測試站資料庫（parkdodo-staging-db）不可停止。** 12/3 業主停掉省錢，導致兩台 IPC 收到 500、
-後台打不開、離線通知也寄不出（12/10 重新啟動後恢復）。上線、IPC 改接正式站後才可停。
+正式站目前：統一金流仍為測試區（sandbox）、尚未設定正式金鑰。**離線通知 12/11 已啟用**（PROD_ALERTS=on，部署 #6），正式站尚未實測收信。
+兩台 IPC 12/10 已改接正式站：測試站會顯示工控機離線，可暫停測試站排程 `gcloud scheduler jobs pause edge-offline-check --location asia-east1 --project parkdodo-staging`。
+（12/3 曾停掉測試站資料庫導致 IPC 收到 500；現在 IPC 不再依賴測試站。）
 service@parkdodo.tw 已在 Gandi 網頁信箱設定轉寄給兩個 Gmail（12/9），轉寄是否送達待確認。
 網域（11/15）：Google 已驗證 parkdodo.tw；Cloud Run 網址對應已建；Gandi DNS：A @ 216.239.32.21（Gandi 介面一筆只能一個值，
 其餘 3 個 A 與 AAAA 暫不加，不影響使用）、CNAME www/pay/admin/staging → ghs.googlehosted.com.；
