@@ -63,8 +63,11 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td>
-                    <span className="pd-plate">{r.plate}</span>
+                    {live
+                      ? <Link href={`/console/sessions/${r.id}`} className="pd-plate" title="看進出場照片">{r.plate}</Link>
+                      : <span className="pd-plate">{r.plate}</span>}
                     {r.source === "補登" && <span className="pd-label" style={{ display: "block" }}>後台補登</span>}
+                    {live && r.hasPhotos && <Link href={`/console/sessions/${r.id}`} className="pd-label" style={{ display: "block" }}>📷 照片</Link>}
                   </td>
                   {live && <td>{r.siteName}</td>}
                   <td><Chip tone={TYPE_TONE[r.type]}>{r.type}</Chip></td>
