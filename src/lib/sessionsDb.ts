@@ -28,7 +28,8 @@ export async function listSessions(siteCodes: string[], f: SessionFilter): Promi
   args.push(SESSION_LIMIT);
   const rows = (await pool().query(
     `SELECT s.id, s.plate_no, s.session_type, s.status, s.entry_at, s.exit_at, s.total_charged, s.entry_event_uid, st.name AS site_name,
-            po.method, ir.invoice_no
+            po.method, ir.invoice_no,
+            EXISTS (SELECT 1 FROM event_images i WHERE i.event_uid IN (s.entry_event_uid, s.exit_event_uid) AND i.created_at > now() - interval '90 days') AS has_photos
        FROM parking_sessions s
        JOIN sites st ON st.id = s.site_id
        LEFT JOIN LATERAL (SELECT id, method FROM payment_orders WHERE session_id = s.id AND status = 'paid' ORDER BY paid_at DESC LIMIT 1) po ON true
@@ -51,6 +52,7 @@ export async function listSessions(siteCodes: string[], f: SessionFilter): Promi
       status: STATUS[r.status] ?? "待確認",
       siteName: r.site_name,
       source: r.entry_event_uid ? "相機" : "補登",
+      hasPhotos: r.has_photos === true,
     } satisfies ParkingSession;
   });
 }
