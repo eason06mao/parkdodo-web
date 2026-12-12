@@ -8,7 +8,7 @@ set -euo pipefail
 PROJECT="${1:?請輸入專案，例如 parkdodo-prod-tw}"
 SERVICE="${2:-parkdodo}"
 BUCKET=$(gcloud run services describe "$SERVICE" --region asia-east1 --project "$PROJECT" \
-  --format=json | python3 -c 'import json,sys; e=json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0].get("env",[]); print(next((x.get("value","") for x in e if x["name"]=="EDGE_IMAGE_BUCKET"),""))')
+  --format=json | python3 -c 'import json,sys; e=json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0].get("env",[]); print(next((x.get("value","").strip() for x in e if x["name"]=="EDGE_IMAGE_BUCKET"),""))')
 if [ -z "$BUCKET" ]; then echo "找不到 EDGE_IMAGE_BUCKET（服務 $SERVICE 沒設定照片 bucket），沒有變更。"; exit 1; fi
 echo "照片 bucket：gs://$BUCKET"
 TMP=$(mktemp)

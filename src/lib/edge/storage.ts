@@ -13,7 +13,7 @@ async function metadataToken(): Promise<string> {
 }
 
 export async function saveImage(objectName: string, data: Buffer): Promise<string> {
-  const bucket = process.env.EDGE_IMAGE_BUCKET;
+  const bucket = process.env.EDGE_IMAGE_BUCKET?.trim();   // 去掉設定值前後多打的空格（12/13 測試站曾因此上傳失敗）
   if (!bucket) {
     const dir = join(tmpdir(), "parkdodo-images");
     const path = join(dir, objectName.replace(/[^\w.-]/g, "_"));
