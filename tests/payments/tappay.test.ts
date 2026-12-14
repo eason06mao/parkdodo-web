@@ -1,0 +1,154 @@
+// npm run test:payments — TapPay 停車繳費：建立訂單 → 刷卡扣款（非 3D／3D）→ 通知與查詢入帳 → 出口放行（需要 DATABASE_URL）
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+
+const url = process.env.DATABASE_URL;
+const skip = !url && "未設定 DATABASE_URL";
+
+process.env.PAYMENT_PROVIDER = "tappay";
+Object.assign(process.env, { TAPPAY_PARTNER_KEY: "partner_test", TAPPAY_MERCHANT_ID: "62171653_CTBC", TAPPAY_APP_ID: "12345", TAPPAY_APP_KEY: "app_test" });
+delete process.env.TAPPAY_ENV;
+
+// 模擬 TapPay：依 prime 決定 pay-by-prime 結果；Record 查詢回傳 records[order]
+const records: Record<string, unknown[]> = {};
+const calls: { path: string; body: Record<string, unknown>; key: string | null }[] = [];
+const nativeFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const u = String(input);
+  if (!u.includes("tappaysdk.com")) return nativeFetch(input, init);
+  const body = JSON.parse(String(init?.body ?? "{}"));
+  calls.push({ path: u, body, key: new Headers(init?.headers).get("x-api-key") });
+  if (u.endsWith("/payment/pay-by-prime")) {
+    const p = String(body.prime);
+    if (p === "prime_decline") return Response.json({ status: 10003, msg: "Card Error", order_number: body.order_number });
+    if (p === "prime_timeout") return Response.json({ status: 10004, msg: "Bank timeout", order_number: body.order_number });
+    if (p === "prime_3ds") return Response.json({ status: 0, msg: "Success", rec_trade_id: "D3DS", order_number: body.order_number, amount: body.amount, payment_url: "https://sandbox.tappaysdk.com/3ds/xyz" });
+    return Response.json({ status: 0, msg: "Success", rec_trade_id: "DOK1", order_number: body.order_number, amount: body.amount, acquirer: "TW_CTBC", card_info: { last_four: "4242" } });
+  }
+  if (u.endsWith("/transaction/query")) {
+    return Response.json({ status: 0, msg: "Success", trade_records: records[body.filters.order_number] ?? [] });
+  }
+  return Response.json({ status: 915, msg: "?" });
+}) as typeof fetch;
+
+const SITE = "00000000-0000-4000-8000-000000000201"; // 台中南屯停車場 TXG001
+const ORG = "00000000-0000-4000-8000-000000000001";
+const plates = ["A", "B", "C", "D"].map((x) => `TP${x}${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`);
+
+async function db() { return (await import("../../src/lib/db")).pool(); }
+async function newOrder(plate: string, minutesAgo = 100) {
+  await (await db()).query(
+    `INSERT INTO parking_sessions (site_id, org_id, plate_no, session_type, entry_at, fee_rate_version_id)
+     VALUES ($1, $2, $3, 'transient', now() - make_interval(mins => $4), '00000000-0000-4000-8000-000000000501')`, [SITE, ORG, plate, minutesAgo]);
+  const pay = await import("../../src/lib/payments/parking");
+  const q = await pay.quoteByPlate("TXG001", plate);
+  assert.equal(q.kind, "pay");
+  if (q.kind !== "pay") throw new Error("not pay");
+  const co = await pay.checkout({ quoteId: q.quoteId, invoice: { kind: "donate", loveCode: "919" }, memberId: null, origin: "https://pay.example" });
+  return { co, amount: q.amount };
+}
+
+after(async () => {
+  globalThis.fetch = nativeFetch;
+  if (!url) return;
+  const p = await db();
+  for (const pl of plates) {
+    const s = (await p.query("SELECT id FROM parking_sessions WHERE plate_no = $1", [pl])).rows.map((r) => r.id);
+    if (!s.length) continue;
+    await p.query("DELETE FROM invoice_records WHERE payment_order_id IN (SELECT id FROM payment_orders WHERE session_id = ANY($1))", [s]);
+    await p.query("DELETE FROM exit_authorizations WHERE session_id = ANY($1)", [s]);
+    await p.query("DELETE FROM payment_transactions WHERE payment_order_id IN (SELECT id FROM payment_orders WHERE session_id = ANY($1))", [s]);
+    await p.query("DELETE FROM payment_orders WHERE session_id = ANY($1)", [s]);
+    await p.query("DELETE FROM parking_fee_quotes WHERE session_id = ANY($1)", [s]);
+    await p.query("DELETE FROM parking_sessions WHERE id = ANY($1)", [s]);
+  }
+  await p.end();
+});
+
+test("非 3D：刷卡成功 → 入帳 → 出口放行；同一筆不能再扣一次", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { chargeOrder } = await import("../../src/lib/payments/tappay/charge");
+  const { exitDecision } = await import("../../src/lib/edge/service");
+  process.env.TAPPAY_3DS = "off";
+  try {
+    const { co, amount } = await newOrder(plates[0]);
+    assert.equal(co.provider, "tappay");
+    assert.equal(co.kind, "tappay_card");
+    const acc = (await (await db()).query(
+      "SELECT pa.provider FROM payment_orders o JOIN payment_provider_accounts pa ON pa.id = o.provider_account_id WHERE o.order_no = $1", [co.orderNo])).rows[0];
+    assert.equal(acc.provider, "tappay");
+
+    const r = await chargeOrder({ orderNo: co.orderNo, prime: "prime_ok", origin: "https://pay.example" });
+    assert.deepEqual(r, { next: "result", orderNo: co.orderNo });
+    const sent = calls.filter((c) => c.path.endsWith("/payment/pay-by-prime")).at(-1)!;
+    assert.equal(sent.path, "https://sandbox.tappaysdk.com/tpc/payment/pay-by-prime");
+    assert.equal(sent.key, "partner_test");
+    assert.equal(sent.body.amount, amount);
+    assert.equal(sent.body.order_number, co.orderNo);
+    assert.equal(sent.body.bank_transaction_id, co.orderNo);
+    assert.equal(sent.body.three_domain_secure, false);
+    assert.equal(sent.body.merchant_id, "62171653_CTBC");
+
+    const o = await pay.getOrder(co.orderNo);
+    assert.equal(o?.status, "paid");
+    assert.ok(o?.exitUntil);
+    const gw = { id: "gw", siteId: SITE, siteCode: "TXG001", orgId: ORG, configVersion: 1 };
+    const exit = await exitDecision(await db(), gw, { laneCode: "OUT-1", plate: plates[0] });
+    assert.equal(exit.decision?.action, "open");
+
+    const again = await chargeOrder({ orderNo: co.orderNo, prime: "prime_ok", origin: "https://pay.example" });
+    assert.equal(again.next, "result");   // 已付款：不再送扣款
+    assert.equal(calls.filter((c) => c.path.endsWith("/payment/pay-by-prime") && c.body.order_number === co.orderNo).length, 1);
+  } finally { delete process.env.TAPPAY_3DS; }
+});
+
+test("3D：導到銀行頁 → 通知（不信內容，查詢確認）→ 入帳", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { chargeOrder, handleNotify } = await import("../../src/lib/payments/tappay/charge");
+  const { POST: notifyRoute } = await import("../../src/app/api/payments/tappay/notify/route");
+  const { co, amount } = await newOrder(plates[1]);
+  const r = await chargeOrder({ orderNo: co.orderNo, prime: "prime_3ds", origin: "https://pay.example" });
+  assert.deepEqual(r, { next: "redirect", orderNo: co.orderNo, url: "https://sandbox.tappaysdk.com/3ds/xyz" });
+  const sent = calls.filter((c) => c.path.endsWith("/payment/pay-by-prime")).at(-1)!;
+  assert.equal(sent.body.three_domain_secure, true);
+  assert.deepEqual(sent.body.result_url, {
+    frontend_redirect_url: `https://pay.example/api/payments/tappay/return?order=${co.orderNo}`,
+    backend_notify_url: "https://pay.example/api/payments/tappay/notify",
+  });
+  assert.equal((await pay.getOrder(co.orderNo))?.status, "pending");
+
+  // 偽造的成功通知：TapPay 查不到這筆 → 不入帳
+  assert.equal(await handleNotify({ order_number: co.orderNo, status: 0, amount }), "ok");
+  assert.equal((await pay.getOrder(co.orderNo))?.status, "pending");
+  // 不認得的訂單
+  assert.equal(await handleNotify({ order_number: "PDNOTEXIST1" }), "unknown_order");
+
+  // 查詢有成功紀錄 → 通知後入帳；重送只處理一次
+  records[co.orderNo] = [{ rec_trade_id: "D3DS", order_number: co.orderNo, bank_transaction_id: co.orderNo, amount, record_status: 1 }];
+  const res = await notifyRoute(new Request("https://pay.example/api/payments/tappay/notify", { method: "POST", body: JSON.stringify({ order_number: co.orderNo, rec_trade_id: "D3DS", status: 0 }) }));
+  assert.equal(res.status, 200);
+  assert.equal((await pay.getOrder(co.orderNo))?.status, "paid");
+  await handleNotify({ order_number: co.orderNo });
+  const n = (await (await db()).query(
+    "SELECT count(*)::int AS n FROM exit_authorizations e JOIN payment_orders o ON o.id = e.payment_order_id WHERE o.order_no = $1", [co.orderNo])).rows[0].n;
+  assert.equal(n, 1);
+});
+
+test("卡片被拒 → 訂單失敗、告訴車主原因；銀行逾時 → 確認中，結果頁查詢補齊", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { chargeOrder } = await import("../../src/lib/payments/tappay/charge");
+  const a = await newOrder(plates[2]);
+  await assert.rejects(() => chargeOrder({ orderNo: a.co.orderNo, prime: "prime_decline", origin: "https://pay.example" }), /改用其他卡片/);
+  const fa = await pay.getOrder(a.co.orderNo);
+  assert.equal(fa?.status, "failed");
+  assert.match(fa?.failReason ?? "", /改用其他卡片/);
+
+  const b = await newOrder(plates[3]);
+  const r = await chargeOrder({ orderNo: b.co.orderNo, prime: "prime_timeout", origin: "https://pay.example" });
+  assert.equal(r.next, "result");
+  assert.equal((await pay.getOrder(b.co.orderNo))?.status, "unknown");
+  await assert.rejects(() => chargeOrder({ orderNo: b.co.orderNo, prime: "prime_ok", origin: "https://pay.example" }), /付款時間已過|確認中/);
+  records[b.co.orderNo] = [{ rec_trade_id: "DLATE", order_number: b.co.orderNo, bank_transaction_id: b.co.orderNo, amount: b.amount, record_status: 1 }];
+  const after = await pay.refreshOrder(b.co.orderNo);
+  assert.equal(after?.status, "paid");
+});

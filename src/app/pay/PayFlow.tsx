@@ -6,8 +6,9 @@ import { accentVars, type Brand } from "@/lib/branding";
 import { INVOICE_LABELS, validateInvoice, type InvoiceChoice } from "@/lib/invoice";
 import { useTaxName } from "@/lib/useTaxName";
 import { TaxHint } from "@/components/TaxHint";
+import { TappayCard, type TappaySetup } from "./TappayCard";
 
-type Step = "plate" | "choose" | "confirm" | "redirect" | "done";
+type Step = "plate" | "choose" | "confirm" | "card" | "redirect" | "done";
 type Kind = InvoiceChoice["kind"];
 interface Quote { quoteId: string; plate: string; entryAt: Date; minutes: number; amount: number; expiresAt: Date; overstay: boolean; mock: boolean; photo: string | null }
 /** 只打數字或車牌有誤差時的候選車（車牌部分遮蔽） */
@@ -33,14 +34,17 @@ function submitForm(action: string, fields: Record<string, string>) {
 const fmtTime = (d: Date) => new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 const normalizePlate = (s: string) => s.toUpperCase().replace(/\s/g, "");
 
-export function PayFlow({ siteCode, siteName, paperEnabled, brand, banner, methodNames, providerLabel }: {
+export function PayFlow({ siteCode, siteName, paperEnabled, brand, banner, methodNames, providerLabel, providerNotice }: {
   siteCode: string; siteName: string; paperEnabled: boolean; brand: Brand; banner: string | null;
   /** 這個停車場付款頁會出現的付款方式（依目前使用的金流設定） */
   methodNames: string[];
   /** 目前使用的金流名稱，例：「統一金流 PAYUNi」 */
   providerLabel: string;
+  /** 金流要求付款頁出現的告知文字（例如 TapPay） */
+  providerNotice?: string;
 }) {
   const [step, setStep] = useState<Step>("plate");
+  const [tappay, setTappay] = useState<TappaySetup | null>(null);
   const [plate, setPlate] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [noPay, setNoPay] = useState<NoPay | null>(null);
@@ -164,6 +168,7 @@ export function PayFlow({ siteCode, siteName, paperEnabled, brand, banner, metho
     if (body.mock) { setBusy(false); setStep("redirect"); return; }
     setStep("redirect");
     if (body.kind === "form") submitForm(body.form.action, body.form.fields);   // 跳轉到金流付款頁；付款後回到 /pay/result
+    else if (body.kind === "tappay_card") { setBusy(false); setTappay(body.tappay); setStep("card"); }   // 在本頁輸入卡片（TapPay Fields）
     else { setBusy(false); setStep("confirm"); setError("目前無法付款，請稍後再試。"); }
   };
 
@@ -327,12 +332,18 @@ export function PayFlow({ siteCode, siteName, paperEnabled, brand, banner, metho
               {busy ? "處理中…" : <>前往付款 NT$<span className="pd-mono">{quote.amount}</span></>}
             </button>
             <p className="pd-label" style={{ margin: 0, textAlign: "center" }}>付款由{providerLabel}處理，可使用{methodNames.join("、")}。</p>
+            {providerNotice && <p className="pd-label" style={{ margin: 0, lineHeight: 1.7 }}>🔒 {providerNotice}</p>}
           </>
+        )}
+
+        {step === "card" && quote && tappay && (
+          <TappayCard setup={tappay} orderNo={orderNo} amount={quote.amount} notice={providerNotice}
+            onCancel={() => { setTappay(null); setStep("confirm"); void fetchQuote(quote.plate); }} />
         )}
 
         {step === "redirect" && quote && (
           <section className="pd-card" style={{ textAlign: "center", padding: "32px 22px" }} aria-live="polite">
-            <h2 className="pd-serif" style={{ margin: 0, fontSize: 20 }}>正在前往統一金流付款頁…</h2>
+            <h2 className="pd-serif" style={{ margin: 0, fontSize: 20 }}>正在前往{providerLabel}付款頁…</h2>
             <p className="pd-label pd-mono">訂單 {orderNo}</p>
             {quote.mock && <>
               <p style={{ color: "var(--pd-muted)", lineHeight: 1.8 }}>本機模擬環境不會真的跳轉，請按下方按鈕假裝付款成功。</p>
