@@ -36,6 +36,40 @@ export function loadTappayConfig(env: Record<string, string | undefined> = proce
   };
 }
 
+/** 付款方式：信用卡（TapPay Fields）、Apple Pay、Google Pay。三種都用 Pay by Prime 扣款，錢一樣走信用卡收單銀行。 */
+export type TappayMethod = "card" | "applepay" | "googlepay";
+export const METHOD_LABEL: Record<TappayMethod, string> = { card: "信用卡", applepay: "Apple Pay", googlepay: "Google Pay" };
+
+export interface WalletConfig {
+  applePay?: { merchantIdentifier: string };      // TapPay 後台「Apple Pay on the Web」申請後取得（merchant. 開頭）
+  googlePay?: { googleMerchantId: string | null }; // 正式環境必填（Google Pay 商家 ID）；測試環境可空白
+  merchantName: string;
+}
+
+/**
+ * 手機錢包設定（公開資料，會出現在網頁上）：
+ *   TAPPAY_WALLETS＝applepay,googlepay（要開哪些）
+ *   TAPPAY_APPLE_MERCHANT_ID＝Apple Pay merchant identifier；TAPPAY_GOOGLE_MERCHANT_ID＝Google Pay 商家 ID（正式環境必填）
+ * 設定不完整的錢包就不顯示，車主只會看到信用卡。
+ */
+export function loadWalletConfig(env: Record<string, string | undefined> = process.env): WalletConfig {
+  const on = new Set((env.TAPPAY_WALLETS ?? "").toLowerCase().split(/[\s,]+/).filter(Boolean));
+  const prod = env.TAPPAY_ENV?.trim() === "production";
+  const apple = env.TAPPAY_APPLE_MERCHANT_ID?.trim() ?? "";
+  const google = env.TAPPAY_GOOGLE_MERCHANT_ID?.trim() ?? "";
+  return {
+    ...(on.has("applepay") && /^merchant\.[A-Za-z0-9._-]+$/.test(apple) ? { applePay: { merchantIdentifier: apple } } : {}),
+    ...(on.has("googlepay") && (google || !prod) ? { googlePay: { googleMerchantId: google || null } } : {}),
+    merchantName: "車格跳動有限公司",
+  };
+}
+
+/** 各付款方式用的 TapPay 商家：可分別設 TAPPAY_MERCHANT_ID_APPLEPAY／_GOOGLEPAY（TapPay 有時會為錢包另開商家），沒設就用信用卡的 */
+export function merchantFor(cfg: TappayConfig, method: TappayMethod, env: Record<string, string | undefined> = process.env): string {
+  if (method === "card") return cfg.merchantId;
+  return env[`TAPPAY_MERCHANT_ID_${method.toUpperCase()}`]?.trim() || cfg.merchantId;
+}
+
 export const apiBase = (env: TappayEnv) => `https://${env === "production" ? "prod" : "sandbox"}.tappaysdk.com/tpc/`;
 
 /** 前端 SDK 版本：TapPay 後台「最近更新項目」SDK-JS 最新 v5.19.1（2024/10/15）；v5.14.0 起改用 /sdk/tpdirect/ 路徑 */
@@ -58,6 +92,8 @@ export interface PayByPrimeInput {
   prime: string; orderNo: string; amount: number; details: string;
   cardholder: { phone_number: string; name: string; email: string };
   frontendRedirectUrl: string; backendNotifyUrl: string;
+  /** 扣款用的 TapPay 商家（預設信用卡的）；skip3DS：只有錢包專用商家（不收一般卡片）才可以不走 3D */
+  merchantId?: string; skip3DS?: boolean;
 }
 
 /** Pay by Prime 回應（只取我們會用的欄位） */
@@ -74,11 +110,12 @@ export interface PayByPrimeResult {
 export async function payByPrime(cfg: TappayConfig, i: PayByPrimeInput): Promise<PayByPrimeResult> {
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(i.orderNo)) throw new Error("訂單編號格式不符");
   if (!Number.isInteger(i.amount) || i.amount <= 0) throw new Error("金額必須是正整數");
+  const threeDS = cfg.threeDS && !i.skip3DS;
   const d = await call(cfg, "payment/pay-by-prime", {
-    prime: i.prime, merchant_id: cfg.merchantId, amount: i.amount, currency: "TWD",
+    prime: i.prime, merchant_id: i.merchantId || cfg.merchantId, amount: i.amount, currency: "TWD",
     details: i.details.slice(0, 100), order_number: i.orderNo, bank_transaction_id: i.orderNo,
-    cardholder: i.cardholder, three_domain_secure: cfg.threeDS,
-    ...(cfg.threeDS ? { result_url: { frontend_redirect_url: i.frontendRedirectUrl, backend_notify_url: i.backendNotifyUrl } } : {}),
+    cardholder: i.cardholder, three_domain_secure: threeDS,
+    ...(threeDS ? { result_url: { frontend_redirect_url: i.frontendRedirectUrl, backend_notify_url: i.backendNotifyUrl } } : {}),
   });
   const card = (d.card_info ?? {}) as Record<string, unknown>;
   return {
@@ -129,11 +166,19 @@ export function mapRecords(records: TradeRecord[], expected: { orderNo: string; 
   const ok = mine.find((r) => [0, 1, 2, 3].includes(Number(r.record_status)));
   if (ok) {
     if (Number(ok.amount) !== expected.amount) throw new Error(`金額不符：TapPay ${ok.amount}，訂單 ${expected.amount}`);
-    return { kind: "paid", tradeNo: ok.rec_trade_id, amount: expected.amount, paymentType: "信用卡" };
+    return { kind: "paid", tradeNo: ok.rec_trade_id, amount: expected.amount, paymentType: paymentTypeOf(ok.payment_method) };
   }
   if (mine.some((r) => Number(r.record_status) === 4)) return { kind: "unknown", reason: RECORD_STATUS[4], retryAfterMin: 2 };
   const last = mine[mine.length - 1];
   return { kind: "failed", reason: last.bank_result_msg || RECORD_STATUS[Number(last.record_status)] || "付款失敗" };
+}
+
+/** Record API 的 payment_method → 付款方式名稱（記在訂單上，後台與對帳看得到） */
+export function paymentTypeOf(pm?: string): string {
+  const k = (pm ?? "").toLowerCase();
+  if (k.includes("apple")) return "Apple Pay";
+  if (k.includes("google")) return "Google Pay";
+  return "信用卡";
 }
 
 /** Refund API：全額退款不帶 amount；部分退款帶金額。 */

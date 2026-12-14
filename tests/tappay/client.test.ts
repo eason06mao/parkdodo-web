@@ -1,7 +1,7 @@
 // npm run test:tappay — TapPay 設定、交易紀錄對應、錯誤訊息、付款介面（不需資料庫）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { friendlyError, loadTappayConfig, mapRecords, maskTappayRaw, type TradeRecord } from "../../src/lib/payments/tappay/client";
+import { friendlyError, loadTappayConfig, loadWalletConfig, mapRecords, maskTappayRaw, merchantFor, paymentTypeOf, type TradeRecord } from "../../src/lib/payments/tappay/client";
 import { activeProvider } from "../../src/lib/payments/provider";
 
 const base = { TAPPAY_PARTNER_KEY: "partner_x", TAPPAY_MERCHANT_ID: "62171653_CTBC", TAPPAY_APP_ID: "12345", TAPPAY_APP_KEY: "app_x" };
@@ -54,7 +54,24 @@ test("付款介面：PAYMENT_PROVIDER=tappay 時繳費頁用刷卡欄位，並�
     const next = p.startCheckout({ orderNo: "PDTEST00001", amount: 60, siteCode: "TXG001", siteName: "台中南屯停車場", plateDisplay: "ABC-1234", origin: "https://pay.example", expireSec: 600 });
     assert.equal(next.kind, "tappay_card");
     if (next.kind !== "tappay_card") return;
-    assert.deepEqual(next.tappay, { appId: 12345, appKey: "app_x", serverType: "sandbox", sdkUrl: "https://js.tappaysdk.com/sdk/tpdirect/v5.19.1" });
+    assert.deepEqual(next.tappay, { appId: 12345, appKey: "app_x", serverType: "sandbox", sdkUrl: "https://js.tappaysdk.com/sdk/tpdirect/v5.19.1", merchantName: "車格跳動有限公司" });   // 沒開錢包：只有信用卡
     assert.ok(!JSON.stringify(next).includes("partner_x"), "Partner Key 不可出現在給網頁的資料");
   } finally { process.env = saved; }
+});
+
+test("手機錢包：設定完整才開；正式環境 Google Pay 要有商家 ID；錢包可用專用商家", () => {
+  assert.deepEqual(loadWalletConfig({}), { merchantName: "車格跳動有限公司" });
+  const w = loadWalletConfig({ TAPPAY_WALLETS: "applepay, googlepay", TAPPAY_APPLE_MERCHANT_ID: "merchant.tw.parkdodo" });
+  assert.deepEqual(w.applePay, { merchantIdentifier: "merchant.tw.parkdodo" });
+  assert.deepEqual(w.googlePay, { googleMerchantId: null });
+  assert.equal(loadWalletConfig({ TAPPAY_WALLETS: "applepay", TAPPAY_APPLE_MERCHANT_ID: "bad id" }).applePay, undefined);
+  assert.equal(loadWalletConfig({ TAPPAY_WALLETS: "googlepay", TAPPAY_ENV: "production" }).googlePay, undefined);
+  assert.deepEqual(loadWalletConfig({ TAPPAY_WALLETS: "googlepay", TAPPAY_ENV: "production", TAPPAY_GOOGLE_MERCHANT_ID: "BCR2DN" }).googlePay, { googleMerchantId: "BCR2DN" });
+  const cfg = loadTappayConfig(base)!;
+  assert.equal(merchantFor(cfg, "card", { TAPPAY_MERCHANT_ID_APPLEPAY: "X" }), "62171653_CTBC");
+  assert.equal(merchantFor(cfg, "applepay", { TAPPAY_MERCHANT_ID_APPLEPAY: "X" }), "X");
+  assert.equal(merchantFor(cfg, "googlepay", {}), "62171653_CTBC");
+  assert.equal(paymentTypeOf("apple_pay"), "Apple Pay");
+  assert.equal(paymentTypeOf("google_pay"), "Google Pay");
+  assert.equal(paymentTypeOf("credit_card"), "信用卡");
 });

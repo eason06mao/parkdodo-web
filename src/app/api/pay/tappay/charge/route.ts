@@ -5,17 +5,18 @@ import { PayError } from "@/lib/payments/parking";
 import { allow, clientIp } from "@/lib/payments/rateLimit";
 import { chargeOrder } from "@/lib/payments/tappay/charge";
 
-// POST { orderNo, prime }：繳費頁用 TapPay 刷卡欄位取得 prime 後送來扣款。
+// POST { orderNo, prime, method? }：繳費頁用 TapPay 刷卡欄位／Apple Pay／Google Pay 取得 prime 後送來扣款（method 預設 card）。
 // 回傳 { next: "result" } → 到付款結果頁；{ next: "redirect", url } → 3D 驗證，導到銀行頁。
 export async function POST(req: Request) {
   if (!dbConfigured()) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   if (!allow(`tappay-charge:${clientIp(req)}`, 10, 10 * 60_000)) {
     return NextResponse.json({ error: "too_many", message: "嘗試次數太多，請稍後再試，或按出口對講機。" }, { status: 429 });
   }
-  const b = (await req.json().catch(() => null)) as { orderNo?: string; prime?: string } | null;
+  const b = (await req.json().catch(() => null)) as { orderNo?: string; prime?: string; method?: string } | null;
   if (!b?.orderNo || !b.prime) return NextResponse.json({ error: "invalid" }, { status: 400 });
+  const method = b.method === "applepay" || b.method === "googlepay" ? b.method : "card";
   try {
-    const r = await chargeOrder({ orderNo: b.orderNo, prime: b.prime, origin: origin(req) });
+    const r = await chargeOrder({ orderNo: b.orderNo, prime: b.prime, origin: origin(req), method });
     return NextResponse.json(r, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     if (e instanceof PayError) return NextResponse.json({ error: e.code, message: e.message }, { status: e.status });

@@ -84,6 +84,11 @@ jobs:
           TAPPAY_3DS: ${{ vars.PROD_TAPPAY_3DS }}
           AUTH_SECRETS: ${{ vars.PROD_AUTH_SECRETS }}
           AUTH_ACCOUNTS: ${{ vars.PROD_AUTH_ACCOUNTS }}
+          TAPPAY_WALLETS: ${{ vars.PROD_TAPPAY_WALLETS }}
+          TAPPAY_APPLE_MERCHANT_ID: ${{ vars.PROD_TAPPAY_APPLE_MERCHANT_ID }}
+          TAPPAY_GOOGLE_MERCHANT_ID: ${{ vars.PROD_TAPPAY_GOOGLE_MERCHANT_ID }}
+          TAPPAY_MERCHANT_ID_APPLEPAY: ${{ vars.PROD_TAPPAY_MERCHANT_ID_APPLEPAY }}
+          TAPPAY_MERCHANT_ID_GOOGLEPAY: ${{ vars.PROD_TAPPAY_MERCHANT_ID_GOOGLEPAY }}
           ALERTS: ${{ vars.PROD_ALERTS }}
           PUBLIC_BASE_URL: ${{ vars.PROD_PUBLIC_BASE_URL }}
         run: |
@@ -116,6 +121,11 @@ jobs:
           [ -n "$TAPPAY_APP_KEY" ] && ENVS="$ENVS@TAPPAY_APP_KEY=$(echo "$TAPPAY_APP_KEY" | tr -d ' ')"
           [ -n "$TAPPAY_MERCHANT_ID" ] && ENVS="$ENVS@TAPPAY_MERCHANT_ID=$(echo "$TAPPAY_MERCHANT_ID" | tr -d ' ')"
           [ -n "$TAPPAY_3DS" ] && ENVS="$ENVS@TAPPAY_3DS=$(echo "$TAPPAY_3DS" | tr -d ' ')"
+          # 手機錢包（公開設定）：TAPPAY_WALLETS="applepay,googlepay"；Apple／Google 商家 ID；錢包可另設 TapPay 商家
+          for v in TAPPAY_WALLETS TAPPAY_APPLE_MERCHANT_ID TAPPAY_GOOGLE_MERCHANT_ID TAPPAY_MERCHANT_ID_APPLEPAY TAPPAY_MERCHANT_ID_GOOGLEPAY; do
+            val=$(printenv "$v" | tr -d ' ')
+            [ -n "$val" ] && ENVS="$ENVS@$v=$val"
+          done
           # 每站自己的商家：TAPPAY_SITE_MERCHANTS="TXG001=62171653_CTBC TXG002=62171653_ESUN"
           for pair in $TAPPAY_SITE_MERCHANTS; do
             c=$(echo "${pair%%=*}" | tr -cd 'A-Za-z0-9' | tr a-z A-Z); m=$(echo "${pair#*=}" | tr -cd 'A-Za-z0-9_-')

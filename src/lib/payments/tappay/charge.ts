@@ -7,7 +7,7 @@
 import { pool, tx } from "../../db";
 import { displayPlate } from "../../edge/service";
 import { applyOutcome, PayError } from "../parking";
-import { friendlyError, loadTappayConfig, maskTappayRaw, payByPrime } from "./client";
+import { friendlyError, loadTappayConfig, loadWalletConfig, maskTappayRaw, merchantFor, METHOD_LABEL, payByPrime, type TappayMethod } from "./client";
 import { tappayProvider } from "./provider";
 
 /** 這些狀態碼代表「不確定有沒有扣到款」，不可判定失敗 */
@@ -19,9 +19,14 @@ export type ChargeResult =
 
 const CARDHOLDER_EMAIL = "service@parkdodo.tw";
 
-export async function chargeOrder(a: { orderNo: string; prime: string; origin: string }): Promise<ChargeResult> {
+export async function chargeOrder(a: { orderNo: string; prime: string; origin: string; method?: TappayMethod }): Promise<ChargeResult> {
+  const method: TappayMethod = a.method ?? "card";
   if (!/^PD[A-Z0-9]{8,23}$/.test(a.orderNo)) throw new PayError("訂單不存在，請重新查詢。", 404, "order_not_found");
-  if (!a.prime || a.prime.length > 100) throw new PayError("卡片資料不完整，請重新輸入。", 422, "invalid_prime");
+  if (!a.prime || a.prime.length > 200) throw new PayError("卡片資料不完整，請重新輸入。", 422, "invalid_prime");
+  const wallets = loadWalletConfig(process.env);
+  if ((method === "applepay" && !wallets.applePay) || (method === "googlepay" && !wallets.googlePay)) {
+    throw new PayError(`${METHOD_LABEL[method]} 尚未開通，請改用信用卡。`, 422, "method_not_enabled");
+  }
 
   // 1. 鎖定訂單並登記「扣款中」：同一筆訂單只會送出一次
   const o = await tx(async (c) => {
@@ -46,11 +51,16 @@ export async function chargeOrder(a: { orderNo: string; prime: string; origin: s
   if (!cfg) throw new PayError("這個停車場的線上付款還沒開通，請按出口對講機。", 503, "payment_not_configured");
 
   // 2. 送出扣款
+  // 付款方式是瀏覽器說的，不能盡信：有人可能拿一般卡片的 prime 標成 Apple Pay，想跳過 3D 驗證。
+  // 所以只有「錢包專用的 TapPay 商家」（TapPay 端只收該錢包，一般卡片會被拒）才不走 3D；
+  // 錢包和信用卡共用商家時，照信用卡的 3D 規定，付款方式也先記「信用卡」，之後以 TapPay 查詢結果為準。
+  const dedicated = method !== "card" && merchantFor(cfg, method) !== cfg.merchantId;
+  const walletMerchant = dedicated ? merchantFor(cfg, method) : null;
   const amount = Number(o.amount);
   let res;
   try {
     res = await payByPrime(cfg, {
-      prime: a.prime, orderNo: o.order_no, amount,
+      prime: a.prime, orderNo: o.order_no, amount, merchantId: walletMerchant ?? cfg.merchantId, skip3DS: !!walletMerchant,
       details: `${o.name} 停車費 ${displayPlate(o.plate_no ?? "")}`,
       cardholder: { phone_number: "", name: displayPlate(o.plate_no ?? "") || "停車車主", email: CARDHOLDER_EMAIL },
       frontendRedirectUrl: `${a.origin}/api/payments/tappay/return?order=${o.order_no}`,
@@ -80,7 +90,7 @@ export async function chargeOrder(a: { orderNo: string; prime: string; origin: s
       await pool().query("UPDATE payment_orders SET status = 'unknown', updated_at = now() WHERE id = $1", [o.id]);
       return { next: "result", orderNo: o.order_no };
     }
-    await applyOutcome(o.order_no, { kind: "paid", tradeNo: res.recTradeId, amount, paymentType: "信用卡" }, "query", raw);
+    await applyOutcome(o.order_no, { kind: "paid", tradeNo: res.recTradeId, amount, paymentType: walletMerchant ? METHOD_LABEL[method] : "信用卡" }, "query", raw);
     return { next: "result", orderNo: o.order_no };
   }
   if (UNCERTAIN.has(res.status)) {

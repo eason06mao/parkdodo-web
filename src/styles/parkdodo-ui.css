@@ -214,3 +214,13 @@ a:hover { color: var(--pd-accent-hover); }
 @media (prefers-reduced-motion: no-preference) {
   .pd-btn, .pd-nav-link, .pd-choice, .pd-segmented button { transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
 }
+
+/* Apple Pay 按鈕（Safari 內建樣式，依 Apple 規範：黑底、Apple Pay 標誌） */
+.pd-apple-pay {
+  -webkit-appearance: -apple-pay-button;
+  -apple-pay-button-style: black;
+  -apple-pay-button-type: plain;
+  display: block; width: 100%; height: 48px; border: 0; border-radius: 10px; cursor: pointer;
+}
+.pd-apple-pay--set-up { -apple-pay-button-type: set-up; }
+.pd-apple-pay:disabled { opacity: .5; }

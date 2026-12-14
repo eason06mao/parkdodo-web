@@ -39,7 +39,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 const SITE = "00000000-0000-4000-8000-000000000201"; // 台中南屯停車場 TXG001
 const ORG = "00000000-0000-4000-8000-000000000001";
-const plates = ["A", "B", "C", "D"].map((x) => `TP${x}${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`);
+const plates = ["A", "B", "C", "D", "E"].map((x) => `TP${x}${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`);
 
 async function db() { return (await import("../../src/lib/db")).pool(); }
 async function newOrder(plate: string, minutesAgo = 100) {
@@ -179,4 +179,44 @@ test("3D：查詢查不到（TapPay 回 2 End of list）不算錯誤；用扣款
   records["other-key"] = [{ rec_trade_id: "D3DS", order_number: co.orderNo, bank_transaction_id: co.orderNo, amount, record_status: 1 }];
   assert.equal((await pay.refreshOrder(co.orderNo))?.status, "paid");
   delete records["other-key"];
+});
+
+test("Apple Pay：不走 3D、可用錢包專用商家、記為 Apple Pay；沒開通的錢包不能用", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { chargeOrder } = await import("../../src/lib/payments/tappay/charge");
+  const { co } = await newOrder(plates[4]);
+  // 還沒開通：拒絕，訂單不受影響
+  await assert.rejects(chargeOrder({ orderNo: co.orderNo, prime: "prime_ok", origin: "https://pay.example", method: "applepay" }), /尚未開通/);
+  Object.assign(process.env, { TAPPAY_WALLETS: "applepay,googlepay", TAPPAY_APPLE_MERCHANT_ID: "merchant.tw.parkdodo", TAPPAY_MERCHANT_ID_APPLEPAY: "62171653_CTBC_AP" });
+  try {
+    const r = await chargeOrder({ orderNo: co.orderNo, prime: "prime_ok", origin: "https://pay.example", method: "applepay" });
+    assert.deepEqual(r, { next: "result", orderNo: co.orderNo });
+    const sent = calls.filter((c) => c.path.endsWith("/payment/pay-by-prime")).at(-1)!;
+    assert.equal(sent.body.three_domain_secure, false);   // 3D 預設開，但錢包不走 3D
+    assert.equal(sent.body.result_url, undefined);
+    assert.equal(sent.body.merchant_id, "62171653_CTBC_AP");
+    const o = await pay.getOrder(co.orderNo);
+    assert.equal(o?.status, "paid");
+    const m = (await (await db()).query("SELECT method FROM payment_orders WHERE order_no = $1", [co.orderNo])).rows[0];
+    assert.equal(m.method, "Apple Pay");
+  } finally {
+    for (const k of ["TAPPAY_WALLETS", "TAPPAY_APPLE_MERCHANT_ID", "TAPPAY_MERCHANT_ID_APPLEPAY"]) delete process.env[k];
+  }
+});
+
+test("錢包和信用卡共用商家：照信用卡的 3D 規定（不能把一般卡片標成 Apple Pay 跳過 3D）", { skip }, async () => {
+  const { chargeOrder } = await import("../../src/lib/payments/tappay/charge");
+  const plate = `TPW${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`;
+  plates.push(plate);
+  const { co } = await newOrder(plate);
+  Object.assign(process.env, { TAPPAY_WALLETS: "applepay", TAPPAY_APPLE_MERCHANT_ID: "merchant.tw.parkdodo" });
+  try {
+    const r = await chargeOrder({ orderNo: co.orderNo, prime: "prime_3ds", origin: "https://pay.example", method: "applepay" });
+    assert.equal(r.next, "redirect");
+    const sent = calls.filter((c) => c.path.endsWith("/payment/pay-by-prime")).at(-1)!;
+    assert.equal(sent.body.three_domain_secure, true);
+    assert.equal(sent.body.merchant_id, "62171653_CTBC");
+  } finally {
+    for (const k of ["TAPPAY_WALLETS", "TAPPAY_APPLE_MERCHANT_ID"]) delete process.env[k];
+  }
 });

@@ -1,7 +1,7 @@
 // TapPay 的付款介面實作：刷卡欄位嵌在我們的繳費頁（TapPay Fields），伺服器用 prime 扣款（/api/pay/tappay/charge）。
 import type { PaymentProvider } from "../provider";
 import { pool } from "../../db";
-import { loadTappayConfig, mapRecords, maskTappayRaw, queryByOrderNo, WEB_SDK_URL } from "./client";
+import { loadTappayConfig, loadWalletConfig, mapRecords, maskTappayRaw, queryByOrderNo, WEB_SDK_URL } from "./client";
 
 /** 業務要求：付款頁要告知車主是透過 TapPay 付款、本公司不留存卡片資料 */
 export const TAPPAY_NOTICE =
@@ -21,14 +21,17 @@ export const tappayProvider: PaymentProvider = {
 
   isSandbox: () => process.env.TAPPAY_ENV?.trim() !== "production",
 
-  methodLabels: () => ["信用卡（VISA、Mastercard、JCB）"],
+  methodLabels: () => {
+    const w = loadWalletConfig(process.env);
+    return ["信用卡（VISA、Mastercard、JCB）", ...(w.applePay ? ["Apple Pay"] : []), ...(w.googlePay ? ["Google Pay"] : [])];
+  },
 
   startCheckout(i) {
     const cfg = loadTappayConfig(process.env, i.siteCode);
     if (!cfg) throw new Error(`站點 ${i.siteCode} 沒有 TapPay 設定`);
     return {
       kind: "tappay_card",
-      tappay: { appId: Number(cfg.appId), appKey: cfg.appKey, serverType: cfg.env, sdkUrl: WEB_SDK_URL },
+      tappay: { appId: Number(cfg.appId), appKey: cfg.appKey, serverType: cfg.env, sdkUrl: WEB_SDK_URL, ...loadWalletConfig(process.env) },
     };
   },
 
