@@ -14,7 +14,7 @@ export default function TermsPage() {
       <h2>一、計費</h2>
       <ul>
         <li>入場時間以入口車牌辨識紀錄為準。</li>
-        <li>收費依各停車場公告的收費標準；目前為 {RATE.freeMinutes} 分鐘內免費，超過後自入場時間起每 {RATE.unitMinutes} 分鐘新台幣 {RATE.unitPrice} 元，未滿以一單位計。</li>
+        <li>收費依各停車場公告的收費標準；目前為 {RATE.freeMinutes} 分鐘內免費，超過後自入場時間起每 {RATE.unitMinutes} 分鐘新台幣 {RATE.unitPrice} 元，未滿以一單位計{RATE.dailyCap ? `；入場起每 ${RATE.capHours} 小時最高新台幣 ${RATE.dailyCap} 元，超過 ${RATE.capHours} 小時重新累計` : ""}。</li>
         <li>付款後請於 {RATE.graceMinutes} 分鐘內出場；超過需補繳超時期間的費用。</li>
       </ul>
 

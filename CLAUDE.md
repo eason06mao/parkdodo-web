@@ -36,7 +36,8 @@
 - 網域：**parkdodo.tw**（Gandi 註冊）；公司信箱 **service@parkdodo.tw**（Gandi 信箱）。
 - 公司網站（統一金流審核需要）：首頁＋隱私權／退款與申訴／服務條款，內容只改 `src/lib/siteContent.ts`。
   **維護方式：業主口頭告訴 Claude 要改什麼 → Claude 開 PR → 業主合併並部署正式站**（11/15 決定）。
-  之後有正式後台登入再考慮做「官網內容」管理頁。客服電話暫不公開；LINE 官方帳號「候補」。
+  之後有正式後台登入再考慮做「官網內容」管理頁。**客服電話 0963308206 已公開**（12/14 業主同意，與場內看板一致）；LINE 官方帳號「候補」。
+  品牌（場內看板）：車格多多 PARKDODO；「本場無現金交易」。
 
 ## 三、系統組成
 - 雲端：Next.js 15＋PostgreSQL 16（Cloud SQL），部署在 Google Cloud Run（台灣 asia-east1）。
@@ -119,5 +120,9 @@ PAYUNI_METHODS=Credit,ApplePay,GooglePay,SamsungPay,LinePay,JKoPay、ALERTS=on�
 - 後台改版（設計稿已有：Main／Vehicle／Mobile／Monitor）。
 
 ## 九、計費規則
-免費 10 分鐘；超過從入場起算，每 30 分鐘 30 元、未滿以 30 分鐘計（11–30 分收半小時、31 分起收 1 小時）；
-付款後 15 分鐘內離場；當日上限每站可設（預設不設）。規則在 `src/lib/billing/fee.ts`，工控機同一套（測試向量比對）。
+**兩站費率（業主 2026-12-14，與場內看板一致）**：免費 10 分鐘；超過從入場起算，**每 30 分鐘 20 元**、未滿以 30 分鐘計；
+**入場起每 12 小時最高 180 元**（停 4.5 小時到 180；12 小時 01 分起進入下一輪重新累計：停 20 小時 360 元、24 小時 360 元）。
+月租每月 2,500 元。付款後 15 分鐘內離場。上限期間 `capWindow`：calendar_day／rolling_24h／**rolling_12h**。
+規則在 `src/lib/billing/fee.ts`，工控機 `FeeEngine.cs` 同一套（`scripts/gen-fee-vectors.ts` 產生測試向量比對）。
+資料庫費率版本由 db/seed 寫入（只改仍是最早預設值的站）；網站價目表在 `src/lib/siteContent.ts` 的 `SITE_PLAN`，後台改費率時要一起改。
+⚠️ 工控機要更新成支援 rolling_12h 的新版程式（舊版會當成每 24 小時一輪，斷網時會多收）。

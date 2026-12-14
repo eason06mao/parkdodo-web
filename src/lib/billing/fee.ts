@@ -4,7 +4,8 @@
 //   2. 每 unitMinutes（預設 30 分鐘）一個計費單位，未滿以一單位計：11–30 分＝1 單位、31–60 分＝2 單位、剛好 30 分＝1 單位
 //   3. 計時精度預設「分鐘」（不足 1 分鐘的秒數捨去）；可改「秒」（多 1 秒就進位）
 //   4. 付款後 exitGraceMinutes（預設 15 分鐘）內須離場；超時補收差額
-//   5. 當日上限預設不設；場站可設定。上限期間可選「日曆日（台北）」或「入場起每 24 小時」
+//   5. 當日上限預設不設；場站可設定。上限期間可選「日曆日（台北）」、「入場起每 24 小時」或「入場起每 12 小時」
+//      （2026-12-14 業主：兩站每半小時 20 元，入場起每 12 小時最高 180 元，超過 12 小時進入下一輪重新累計）
 //   6. 單價依場站設定，可預排促銷檔期。跨檔期計價可選：
 //        entry_time（預設）＝整趟用入場時生效的費率；segmented＝每個計費單位用它開始時生效的單價
 //   7. 付款後超時離場可選：
@@ -12,7 +13,10 @@
 // 金額一律新台幣整數。
 
 export type Precision = "minute" | "second";
-export type CapWindow = "calendar_day" | "rolling_24h";
+export type CapWindow = "calendar_day" | "rolling_24h" | "rolling_12h";
+
+/** 「入場起每 N 小時」上限期間的秒數 */
+const ROLLING_SEC: Record<Exclude<CapWindow, "calendar_day">, number> = { rolling_24h: 86400, rolling_12h: 43200 };
 export type PromoMode = "entry_time" | "segmented";
 export type OverstayMode = "recalc_from_entry" | "from_grace_end";
 
@@ -68,7 +72,7 @@ export function validatePlan(p: RatePlan): string | null {
   if (p.dailyCap !== null && (!int(p.dailyCap) || p.dailyCap < p.unitPrice)) return "當日上限需為整數，且不能低於單價。";
   if (!int(p.exitGraceMinutes) || p.exitGraceMinutes < 5 || p.exitGraceMinutes > 60) return "付款後離場時間需為 5 到 60 分鐘。";
   if (p.precision !== "minute" && p.precision !== "second") return "計時精度設定錯誤。";
-  if (p.capWindow !== "calendar_day" && p.capWindow !== "rolling_24h") return "當日上限期間設定錯誤。";
+  if (p.capWindow !== "calendar_day" && !(p.capWindow in ROLLING_SEC)) return "當日上限期間設定錯誤。";
   if (p.promoMode !== "entry_time" && p.promoMode !== "segmented") return "跨檔期計價方式設定錯誤。";
   if (p.overstayMode !== "recalc_from_entry" && p.overstayMode !== "from_grace_end") return "超時離場計費方式設定錯誤。";
   return null;
@@ -113,7 +117,9 @@ export function calculateFee(plan: RatePlan, entryIso: string, exitIso: string, 
   const buckets = new Map<string, { units: number; raw: number }>();
   for (let k = 0; k < units; k++) {
     const startMs = entry + k * unitSec * 1000;
-    const key = plan.capWindow === "calendar_day" ? dayKey(startMs) : `D${Math.floor((k * unitSec) / 86400) + 1}`;
+    const key = plan.capWindow === "calendar_day" ? dayKey(startMs)
+      : plan.capWindow === "rolling_12h" ? `H${Math.floor((k * unitSec) / ROLLING_SEC.rolling_12h) + 1}`
+      : `D${Math.floor((k * unitSec) / ROLLING_SEC.rolling_24h) + 1}`;
     const b = buckets.get(key) ?? { units: 0, raw: 0 };
     b.units += 1; b.raw += unitPrice(k);
     buckets.set(key, b);

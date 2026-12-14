@@ -87,9 +87,12 @@ public static class FeeEngine
         for (var k = 0; k < units; k++)
         {
             var start = entry.AddSeconds(k * unitSec);
+            // 上限期間：日曆日（台北）／入場起每 12 小時（rolling_12h）／入場起每 24 小時（rolling_24h，其他值也比照）
             var key = plan.CapWindow == "calendar_day"
                 ? start.ToOffset(Taipei).ToString("yyyy-MM-dd")
-                : $"D{(k * unitSec) / 86400 + 1}";
+                : plan.CapWindow == "rolling_12h"
+                    ? $"H{(k * unitSec) / 43200 + 1}"
+                    : $"D{(k * unitSec) / 86400 + 1}";
             if (!buckets.ContainsKey(key)) { buckets[key] = 0; order.Add(key); }
             buckets[key] += UnitPrice(k);
         }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Forbidden } from "@/components/Forbidden";
 import { getCurrentUser } from "@/lib/auth";
 import { getSiteRecord } from "@/lib/data";
+import { dbConfigured, pool } from "@/lib/db";
 import { rateSchedules } from "@/lib/mock/tenancy";
 import { can } from "@/lib/permissions";
 import { RatesEditor } from "./RatesEditor";
@@ -15,7 +16,8 @@ export default async function RatesPage({ params }: { params: Promise<{ id: stri
   const user = await getCurrentUser();
   const site = await getSiteRecord(user, id);
   if (!site) return <Forbidden title="找不到這個站點" message="站點不存在，或你的帳號沒有這個站點的檢視權限。" />;
-  const schedule = rateSchedules[id];
+  // 有雲端資料庫：顯示資料庫裡目前生效的費率版本（避免以預設值覆蓋真正的費率）；沒有資料庫才用示範資料
+  const schedule = dbConfigured() ? await dbSchedule(site.code) : rateSchedules[id];
   const canEdit = can(user, "rate.publish", { orgId: site.orgId, siteId: site.id });
 
   return (
@@ -38,4 +40,17 @@ export default async function RatesPage({ params }: { params: Promise<{ id: stri
         : <p className="pd-card">這個站點尚未設定費率。</p>}
     </main>
   );
+}
+
+async function dbSchedule(code: string) {
+  const r = (await pool().query(
+    `SELECT v.version_no, v.rules, v.effective_from, u.display_name AS by_name FROM fee_rate_versions v JOIN sites s ON s.id = v.site_id
+       LEFT JOIN users u ON u.id = v.approved_by
+      WHERE s.code = $1 AND v.effective_from <= now() AND (v.effective_to IS NULL OR v.effective_to > now())
+      ORDER BY v.effective_from DESC, v.version_no DESC LIMIT 1`, [code])).rows[0];
+  if (!r) return undefined;
+  return {
+    base: r.rules.base, promotions: r.rules.promotions ?? [], version: Number(r.version_no),
+    updatedAt: new Date(r.effective_from).toISOString(), updatedBy: r.by_name ?? "系統",
+  };
 }

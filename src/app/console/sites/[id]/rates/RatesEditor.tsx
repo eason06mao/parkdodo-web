@@ -101,6 +101,7 @@ export function RatesEditor({ siteId, initial, canEdit }: { siteId: string; init
                 <select className="pd-select" aria-label="上限期間" value={plan.capWindow} onChange={(e) => set("capWindow", e.target.value as CapWindow)} style={{ marginTop: 8 }}>
                   <option value="calendar_day">每個日曆日（00:00 起算）</option>
                   <option value="rolling_24h">入場起每 24 小時</option>
+                  <option value="rolling_12h">入場起每 12 小時</option>
                 </select>
               )}
               <span className="pd-label">{plan.dailyCap === null ? "未設定：不封頂" : "跨日的計費單位歸屬於它開始的那一天，不會多收"}</span></div>

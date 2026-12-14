@@ -95,7 +95,9 @@ export default function HomePage() {
               <tr><th>{RATE.freeMinutes} 分鐘內</th><td>免費（接送、臨時停靠）</td></tr>
               <tr><th>{firstUnit}</th><td>NT$ {RATE.unitPrice}</td></tr>
               <tr><th>之後每 {RATE.unitMinutes} 分鐘</th><td>NT$ {RATE.unitPrice}</td></tr>
-              <tr><th>當日上限</th><td>{RATE.dailyCap ? `NT$ ${RATE.dailyCap}` : "不設上限"}</td></tr>
+              <tr><th>收費上限</th><td>{RATE.dailyCap ? `入場起每 ${RATE.capHours} 小時最高 NT$ ${RATE.dailyCap}；超過 ${RATE.capHours} 小時重新累計` : "不設上限"}</td></tr>
+              <tr><th>月租</th><td>每月 NT$ {RATE.monthlyPrice.toLocaleString("zh-TW")}（請來電或來信洽詢）</td></tr>
+              <tr><th>付款方式</th><td>手機掃碼線上付款（本場無現金交易）</td></tr>
               <tr><th>付款後離場時間</th><td>{RATE.graceMinutes} 分鐘內出場；超過需補繳超時費用</td></tr>
             </tbody>
           </table>

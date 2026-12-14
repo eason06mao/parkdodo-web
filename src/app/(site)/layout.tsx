@@ -36,7 +36,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             <Link href="/terms">服務條款</Link>
           </div>
           <div>{COMPANY.name}・統一編號 {COMPANY.taxId}</div>
-          <div>{COMPANY.address}・客服信箱 {COMPANY.email}</div>
+          <div>{COMPANY.address}・客服信箱 {COMPANY.email}{COMPANY.phone && <>・客服電話 {COMPANY.phone}</>}</div>
           <div>© 2026 {COMPANY.name}</div>
         </div>
       </footer>
