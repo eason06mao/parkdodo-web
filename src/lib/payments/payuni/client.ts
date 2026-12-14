@@ -3,6 +3,7 @@
 //   測試區 https://sandbox-api.payuni.com.tw/api/<路徑>，正式區 https://api.payuni.com.tw/api/<路徑>（TLS 1.2 以上）
 //   外層參數：MerID、Version、EncryptInfo、HashInfo。UPP 的 Version 固定 2.0。
 // 標「待文件確認」的部分（請退款、Notify 回應內容）需取得對應文件頁後再啟用，不可猜。
+import type { OrderOutcome } from "../provider";
 import { encrypt, hashInfo, str, verifyAndDecrypt, type Params, type PayuniData, type PayuniKeys } from "./crypto";
 
 export type PayuniEnv = "sandbox" | "production";
@@ -114,12 +115,8 @@ export const PAYMENT_TYPE: Record<string, string> = {
   "8": "退貨代收", "9": "LINE Pay", "10": "宅配到付", "11": "街口支付",
 };
 
-/** 對應到 payment_orders 狀態（F 版規格的狀態機）。只有「確定」的結果才給 paid／failed，其餘一律 unknown，稍後再查。 */
-export type OrderOutcome =
-  | { kind: "paid"; tradeNo: string; amount: number; paymentType: string }
-  | { kind: "failed"; reason: string }
-  | { kind: "pending"; reason: string }                       // 取號成功或未付款：停車繳費不開 ATM／超商，正常不會出現
-  | { kind: "unknown"; reason: string; retryAfterMin: number }; // UNKNOWN、待確認、查詢資料未完整：之後發動交易查詢
+/** 對應到 payment_orders 狀態：型別定義在付款介面（../provider），各家金流共用。 */
+export type { OrderOutcome } from "../provider";
 
 /** UPP 的 NotifyURL／ReturnURL 結果 */
 export function mapResult(data: PayuniData, expected: { merTradeNo: string; amount: number }): OrderOutcome {

@@ -7,8 +7,8 @@ import { checkout, PayError } from "@/lib/payments/parking";
 import { currentMember } from "../../members/_util";
 import { mockQuoteValid } from "../_mock";
 
-// POST { quoteId, invoice }：建立付款訂單，回傳要送到統一金流的表單（瀏覽器自動送出）。
-// 入帳只依 NotifyURL（/api/payments/payuni/notify）；這裡不會把訂單標為已付款。
+// POST { quoteId, invoice }：建立付款訂單，回傳繳費頁下一步（kind="form"：送到金流付款頁的表單，瀏覽器自動送出）。
+// 入帳只依金流的背景通知（例如 /api/payments/payuni/notify）；這裡不會把訂單標為已付款。
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => null)) as { quoteId?: string; invoice?: InvoiceChoice } | null;
   if (!b?.quoteId || !b.invoice) return NextResponse.json({ error: "invalid" }, { status: 400 });

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { METHOD_LABELS, parkingMethods } from "@/lib/payments/payuni/client";
+import { activeProvider } from "@/lib/payments/provider";
 import { COMPANY, MONTHLY, RATE, REFUND, SITES } from "@/lib/siteContent";
 import { LaneArt } from "./LaneArt";
 import { orTodo, Todo } from "./Todo";
@@ -9,7 +9,7 @@ import { orTodo, Todo } from "./Todo";
 export const dynamic = "force-dynamic";
 
 export default function HomePage() {
-  const methods = parkingMethods(process.env).map((m) => METHOD_LABELS[m]);
+  const methods = activeProvider().methodLabels();
   const firstUnit = `${RATE.freeMinutes + 1}–${RATE.unitMinutes} 分鐘`;
   return (
     <>

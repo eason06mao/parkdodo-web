@@ -33,10 +33,12 @@ function submitForm(action: string, fields: Record<string, string>) {
 const fmtTime = (d: Date) => new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 const normalizePlate = (s: string) => s.toUpperCase().replace(/\s/g, "");
 
-export function PayFlow({ siteCode, siteName, paperEnabled, brand, banner, methodNames }: {
+export function PayFlow({ siteCode, siteName, paperEnabled, brand, banner, methodNames, providerLabel }: {
   siteCode: string; siteName: string; paperEnabled: boolean; brand: Brand; banner: string | null;
-  /** 這個停車場付款頁會出現的付款方式（依 PAYUNI_METHODS） */
+  /** 這個停車場付款頁會出現的付款方式（依目前使用的金流設定） */
   methodNames: string[];
+  /** 目前使用的金流名稱，例：「統一金流 PAYUNi」 */
+  providerLabel: string;
 }) {
   const [step, setStep] = useState<Step>("plate");
   const [plate, setPlate] = useState("");
@@ -161,7 +163,8 @@ export function PayFlow({ siteCode, siteName, paperEnabled, brand, banner, metho
     setOrderNo(body.orderNo);
     if (body.mock) { setBusy(false); setStep("redirect"); return; }
     setStep("redirect");
-    submitForm(body.form.action, body.form.fields);   // 跳轉到統一金流付款頁；付款後回到 /pay/result
+    if (body.kind === "form") submitForm(body.form.action, body.form.fields);   // 跳轉到金流付款頁；付款後回到 /pay/result
+    else { setBusy(false); setStep("confirm"); setError("目前無法付款，請稍後再試。"); }
   };
 
   const left = quote ? Math.max(0, Math.floor((quote.expiresAt.getTime() - now) / 1000)) : 0;
@@ -323,7 +326,7 @@ export function PayFlow({ siteCode, siteName, paperEnabled, brand, banner, metho
             <button type="button" className="pd-btn pd-btn--primary pd-btn--block pd-btn--lg" onClick={pay} disabled={busy}>
               {busy ? "處理中…" : <>前往付款 NT$<span className="pd-mono">{quote.amount}</span></>}
             </button>
-            <p className="pd-label" style={{ margin: 0, textAlign: "center" }}>付款由統一金流 PAYUNi 處理，可使用{methodNames.join("、")}。</p>
+            <p className="pd-label" style={{ margin: 0, textAlign: "center" }}>付款由{providerLabel}處理，可使用{methodNames.join("、")}。</p>
           </>
         )}
 
