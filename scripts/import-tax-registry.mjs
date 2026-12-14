@@ -59,10 +59,19 @@ export async function* records(lines) {
 
 async function download(dir) {
   const zip = join(dir, "BGMOPEN1.zip");
-  const r = await fetch(SOURCE_URL, { headers: { "User-Agent": "ParkDodo-TaxRegistrySync/1.0" } });
-  if (!r.ok || !r.body) throw new Error(`下載失敗：${r.status}`);
-  await pipeline(r.body, createWriteStream(zip));
-  return zip;
+  // 財政部網站偶爾連不上（12/2 曾失敗）：最多試 4 次，間隔 30 秒、60 秒、90 秒
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await fetch(SOURCE_URL, { headers: { "User-Agent": "ParkDodo-TaxRegistrySync/1.0" } });
+      if (!r.ok || !r.body) throw new Error(`下載失敗：${r.status}`);
+      await pipeline(r.body, createWriteStream(zip));
+      return zip;
+    } catch (e) {
+      if (attempt >= 4) throw e;
+      console.warn(`下載失敗（第 ${attempt} 次）：${e.message}，${attempt * 30} 秒後重試`);
+      await new Promise((ok) => setTimeout(ok, attempt * 30_000));
+    }
+  }
 }
 
 /** 逐行讀檔：ZIP 用系統的 unzip 直接串流解壓（不落地），CSV 直接讀 */
