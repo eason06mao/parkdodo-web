@@ -29,7 +29,11 @@ export type CheckoutNext =
   /** 瀏覽器把表單 POST 到金流的付款頁（統一金流） */
   | { kind: "form"; form: { action: string; fields: Record<string, string> } }
   /** 在繳費頁顯示 TapPay 刷卡欄位，取得 prime 後送到 /api/pay/tappay/charge（App ID／App Key 是公開的前端金鑰） */
-  | { kind: "tappay_card"; tappay: { appId: number; appKey: string; serverType: "sandbox" | "production"; sdkUrl: string } };
+  | { kind: "tappay_card"; tappay: {
+      appId: number; appKey: string; serverType: "sandbox" | "production"; sdkUrl: string;
+      /** 有開通的手機錢包（裝置支援才會顯示按鈕） */
+      applePay?: { merchantIdentifier: string }; googlePay?: { googleMerchantId: string | null }; merchantName?: string;
+    } };
 
 /** 查詢一筆交易：outcome＋要存進 payment_transactions 的資料（已去掉敏感欄位） */
 export interface QueryResult { outcome: OrderOutcome; raw: Record<string, unknown> }

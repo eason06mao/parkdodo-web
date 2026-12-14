@@ -34,6 +34,26 @@
 **伺服器 IP 綁定（必要）**：TapPay 後台「開發人員內容／系統設定／後台 IP 限制」要填 Cloud Run 的固定對外 IP（測試、正式分開），
 否則 Pay by Prime 回 4／10002「IP mismatch」。固定 IP 需另外設定（Cloud NAT）。
 
+## Apple Pay／Google Pay（手機錢包）
+車主按一下、用指紋或臉部確認就付完，不用輸入卡號、不走簡訊 3D 驗證。錢一樣走信用卡收單銀行，用同一個 Pay by Prime 扣款。
+按鈕只在「有開通」且「手機支援」時出現：iPhone（Safari，iOS 16 以上其他瀏覽器也可）才有 Apple Pay，Android Chrome 才有 Google Pay；其他人照常看到信用卡欄位。
+
+開通步驟（業主）：
+1. **Apple Pay**：TapPay 後台「開通設置 → Apple Pay on the Web」填網站 `pay.parkdodo.tw`、同意聲明送出（TapPay 代辦，不用申請 Apple 開發者帳號）。
+   TapPay 會寄信並給 **Apple merchant identifier**（`merchant.` 開頭），若有「網域驗證檔」請轉給 Claude 放到網站。
+2. **Google Pay**：測試環境不需要商家 ID；正式環境要到 Google Pay & Wallet Console 申請 **Google 商家 ID**。
+3. 問 TapPay 業務：Apple Pay／Google Pay 用信用卡同一個商家代號，還是另開商家（另開的話設下面的 `_APPLEPAY`／`_GOOGLEPAY`）。
+4. GitHub Variables（正式站加 `PROD_` 前綴），然後部署：
+
+| 變數 | 值 |
+|---|---|
+| `TAPPAY_WALLETS` | `applepay,googlepay`（只開一種就填一種） |
+| `TAPPAY_APPLE_MERCHANT_ID` | TapPay 給的 `merchant.…` |
+| `TAPPAY_GOOGLE_MERCHANT_ID` | Google 商家 ID（正式環境必填，沒填就不顯示 Google Pay） |
+| `TAPPAY_MERCHANT_ID_APPLEPAY`／`_GOOGLEPAY` | 選填：錢包專用的 TapPay 商家代號。**有設才不走簡訊 3D 驗證**（專用商家只收該錢包，一般卡片會被拒）；沒設就跟信用卡共用商家、照信用卡的 3D 規定 |
+
+後台付款紀錄的付款方式會記成「Apple Pay」「Google Pay」「信用卡」。
+
 ## 測試卡（Sandbox，有效期限填未來日期）
 | 卡號 | CCV | 結果 |
 |---|---|---|
