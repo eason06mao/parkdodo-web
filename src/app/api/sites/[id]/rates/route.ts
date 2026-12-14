@@ -39,7 +39,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
   // 有雲端資料庫：新增一個費率版本（舊版本保留、結束生效），工控機下次心跳會看到設定版本變更並重新下載
   if (dbConfigured()) {
-    const email = actorEmail(user.id);
+    const email = actorEmail(user);
     const saved = await tx(async (c) => {
       const s = (await c.query("SELECT id FROM sites WHERE code = $1", [site.code])).rows[0];
       if (!s) return false;

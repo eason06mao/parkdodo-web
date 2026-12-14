@@ -82,6 +82,8 @@ jobs:
           TAPPAY_MERCHANT_ID: ${{ vars.PROD_TAPPAY_MERCHANT_ID }}
           TAPPAY_SITE_MERCHANTS: ${{ vars.PROD_TAPPAY_SITE_MERCHANTS }}
           TAPPAY_3DS: ${{ vars.PROD_TAPPAY_3DS }}
+          AUTH_SECRETS: ${{ vars.PROD_AUTH_SECRETS }}
+          AUTH_ACCOUNTS: ${{ vars.PROD_AUTH_ACCOUNTS }}
           ALERTS: ${{ vars.PROD_ALERTS }}
           PUBLIC_BASE_URL: ${{ vars.PROD_PUBLIC_BASE_URL }}
         run: |
@@ -101,6 +103,13 @@ jobs:
           [ -n "$PUBLIC_BASE_URL" ] && ENVS="$ENVS@PUBLIC_BASE_URL=$PUBLIC_BASE_URL"
           # TapPay：執行過 scripts/gcp-tappay-secrets.sh 後設 TAPPAY_SECRETS=on；App ID／App Key／Merchant ID 是公開設定，放 Variables
           [ "$TAPPAY" = "on" ] && SECRETS="$SECRETS,TAPPAY_PARTNER_KEY=tappay-partner-key:latest"
+          # 後台個人帳號：執行過 scripts/gcp-auth-secret.sh 後設 PROD_AUTH_SECRETS=on；
+          # 建好第一個管理員（/setup-admin）後再設 PROD_AUTH_ACCOUNTS=on，後台改用個人帳號＋兩步驟驗證登入
+          [ "$(echo "$AUTH_SECRETS" | tr -d " ")" = "on" ] && SECRETS="$SECRETS,AUTH_SECRET=auth-secret:latest"
+          if [ "$(echo "$AUTH_ACCOUNTS" | tr -d ' ')" = "on" ]; then
+            [ "$(echo "$AUTH_SECRETS" | tr -d " ")" = "on" ] || { echo "::error::PROD_AUTH_ACCOUNTS=on 需要先設 PROD_AUTH_SECRETS=on"; exit 1; }
+            ENVS="$ENVS@AUTH_ACCOUNTS=on"
+          fi
           [ -n "$PAYMENT_PROVIDER" ] && ENVS="$ENVS@PAYMENT_PROVIDER=$(echo "$PAYMENT_PROVIDER" | tr -d ' ')"
           ENVS="$ENVS@TAPPAY_ENV=$TAPPAY_ENV"
           [ -n "$TAPPAY_APP_ID" ] && ENVS="$ENVS@TAPPAY_APP_ID=$(echo "$TAPPAY_APP_ID" | tr -d ' ')"
@@ -124,3 +133,4 @@ jobs:
           echo "正式站網址：$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')" >> "$GITHUB_STEP_SUMMARY"
           echo "統一金流：$PAYUNI_ENV（production 才會真的扣款）" >> "$GITHUB_STEP_SUMMARY"
           echo "目前金流：${PAYMENT_PROVIDER:-payuni}；TapPay：$TAPPAY_ENV" >> "$GITHUB_STEP_SUMMARY"
+          echo "後台登入：$([ "$(echo "$AUTH_ACCOUNTS" | tr -d ' ')" = "on" ] && echo 個人帳號＋兩步驟驗證 || echo 共用門禁)" >> "$GITHUB_STEP_SUMMARY"
