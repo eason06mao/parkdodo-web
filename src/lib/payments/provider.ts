@@ -2,8 +2,9 @@
 // 每家金流實作 PaymentProvider；用環境變數 PAYMENT_PROVIDER 選目前用哪一家（預設 payuni）。
 // 新訂單用目前選定的金流；已建立的訂單一律用「建立時那一家」查詢與入帳（payment_provider_accounts.provider）。
 import { payuniProvider } from "./payuni/provider";
+import { tappayProvider } from "./tappay/provider";
 
-export type ProviderId = "payuni";
+export type ProviderId = "payuni" | "tappay";
 
 /** 金流回覆對應到訂單狀態。只有「確定」的結果才給 paid／failed，其餘一律 unknown，稍後再查。 */
 export type OrderOutcome =
@@ -26,7 +27,9 @@ export interface CheckoutInput {
 /** 建立訂單後，繳費頁下一步要做什麼 */
 export type CheckoutNext =
   /** 瀏覽器把表單 POST 到金流的付款頁（統一金流） */
-  | { kind: "form"; form: { action: string; fields: Record<string, string> } };
+  | { kind: "form"; form: { action: string; fields: Record<string, string> } }
+  /** 在繳費頁顯示 TapPay 刷卡欄位，取得 prime 後送到 /api/pay/tappay/charge（App ID／App Key 是公開的前端金鑰） */
+  | { kind: "tappay_card"; tappay: { appId: number; appKey: string; serverType: "sandbox" | "production"; sdkUrl: string } };
 
 /** 查詢一筆交易：outcome＋要存進 payment_transactions 的資料（已去掉敏感欄位） */
 export interface QueryResult { outcome: OrderOutcome; raw: Record<string, unknown> }
@@ -35,6 +38,8 @@ export interface PaymentProvider {
   id: ProviderId;
   /** 繳費頁上顯示的名稱，例：「統一金流 PAYUNi」 */
   label: string;
+  /** 付款頁必須出現的告知文字（例如 TapPay 要求的金流與資料保護說明）；沒有就省略 */
+  notice?: string;
   /** 這個站點的商店設定；沒設定回傳 null（繳費頁顯示「線上付款還沒開通」） */
   account(siteCode: string): ProviderAccount | null;
   /** 是否為測試區（繳費頁顯示「不會真的扣款」） */
@@ -49,7 +54,7 @@ export interface PaymentProvider {
   query(siteCode: string, orderNo: string, amount: number): Promise<QueryResult | null>;
 }
 
-const PROVIDERS: Record<ProviderId, PaymentProvider> = { payuni: payuniProvider };
+const PROVIDERS: Record<ProviderId, PaymentProvider> = { payuni: payuniProvider, tappay: tappayProvider };
 
 export function isProviderId(v: unknown): v is ProviderId {
   return typeof v === "string" && Object.prototype.hasOwnProperty.call(PROVIDERS, v);

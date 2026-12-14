@@ -38,5 +38,5 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
     : provider.isSandbox() ? `測試環境・使用${provider.label}測試區，不會真的扣款` : null;
   return <PayFlow siteCode={code} siteName={picked.name} paperEnabled={features.cashKiosk}
     brand={await brandForSite(code)} banner={banner}
-    methodNames={provider.methodLabels()} providerLabel={provider.label} />;
+    methodNames={provider.methodLabels()} providerLabel={provider.label} providerNotice={provider.notice} />;
 }

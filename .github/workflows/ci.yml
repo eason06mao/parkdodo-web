@@ -27,6 +27,8 @@ jobs:
         run: npm run lint
       - name: 統一金流加解密測試
         run: npm run test:payuni
+      - name: TapPay 串接測試
+        run: npm run test:tappay
       - name: 電子發票格式測試
         run: npm run test:invoice
       - name: 計費規則測試
@@ -155,6 +157,14 @@ jobs:
           PAYUNI_ENV: ${{ vars.PAYUNI_ENV || 'sandbox' }}
           PAYUNI_METHODS: ${{ vars.PAYUNI_METHODS }}
           PAYUNI_INVOICE: ${{ vars.PAYUNI_INVOICE }}
+          PAYMENT_PROVIDER: ${{ vars.PAYMENT_PROVIDER }}
+          TAPPAY: ${{ vars.TAPPAY_SECRETS }}
+          TAPPAY_ENV: ${{ vars.TAPPAY_ENV || 'sandbox' }}
+          TAPPAY_APP_ID: ${{ vars.TAPPAY_APP_ID }}
+          TAPPAY_APP_KEY: ${{ vars.TAPPAY_APP_KEY }}
+          TAPPAY_MERCHANT_ID: ${{ vars.TAPPAY_MERCHANT_ID }}
+          TAPPAY_SITE_MERCHANTS: ${{ vars.TAPPAY_SITE_MERCHANTS }}
+          TAPPAY_3DS: ${{ vars.TAPPAY_3DS }}
           ALERTS: ${{ vars.ALERTS }}
         run: |
           SECRETS="STAGING_BASIC_AUTH=staging-basic-auth:latest"
@@ -173,6 +183,19 @@ jobs:
           [ -n "$BUCKET" ] && ENVS="$ENVS@EDGE_IMAGE_BUCKET=$BUCKET"
           [ -n "$PAYUNI_METHODS" ] && ENVS="$ENVS@PAYUNI_METHODS=$(echo "$PAYUNI_METHODS" | tr -d ' ')"
           [ -n "$PAYUNI_INVOICE" ] && ENVS="$ENVS@PAYUNI_INVOICE=$(echo "$PAYUNI_INVOICE" | tr -d ' ')"
+          # TapPay：執行過 scripts/gcp-tappay-secrets.sh 後設 TAPPAY_SECRETS=on；App ID／App Key／Merchant ID 是公開設定，放 Variables
+          [ "$TAPPAY" = "on" ] && SECRETS="$SECRETS,TAPPAY_PARTNER_KEY=tappay-partner-key:latest"
+          [ -n "$PAYMENT_PROVIDER" ] && ENVS="$ENVS@PAYMENT_PROVIDER=$(echo "$PAYMENT_PROVIDER" | tr -d ' ')"
+          ENVS="$ENVS@TAPPAY_ENV=$TAPPAY_ENV"
+          [ -n "$TAPPAY_APP_ID" ] && ENVS="$ENVS@TAPPAY_APP_ID=$(echo "$TAPPAY_APP_ID" | tr -d ' ')"
+          [ -n "$TAPPAY_APP_KEY" ] && ENVS="$ENVS@TAPPAY_APP_KEY=$(echo "$TAPPAY_APP_KEY" | tr -d ' ')"
+          [ -n "$TAPPAY_MERCHANT_ID" ] && ENVS="$ENVS@TAPPAY_MERCHANT_ID=$(echo "$TAPPAY_MERCHANT_ID" | tr -d ' ')"
+          [ -n "$TAPPAY_3DS" ] && ENVS="$ENVS@TAPPAY_3DS=$(echo "$TAPPAY_3DS" | tr -d ' ')"
+          # 每站自己的商家：TAPPAY_SITE_MERCHANTS="TXG001=62171653_CTBC TXG002=62171653_ESUN"
+          for pair in $TAPPAY_SITE_MERCHANTS; do
+            c=$(echo "${pair%%=*}" | tr -cd 'A-Za-z0-9' | tr a-z A-Z); m=$(echo "${pair#*=}" | tr -cd 'A-Za-z0-9_-')
+            [ -n "$c" ] && [ -n "$m" ] && ENVS="$ENVS@TAPPAY_MERCHANT_ID_$c=$m"
+          done
           ENVS="^@^$ENVS"
           SQL_FLAG=""
           [ -n "$CLOUDSQL" ] && SQL_FLAG="--add-cloudsql-instances=$(echo "$CLOUDSQL" | tr -d '[:space:]')"

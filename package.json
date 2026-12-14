@@ -14,6 +14,7 @@
     "db:test": "node scripts/db.mjs test",
     "db:reset": "node scripts/db.mjs reset",
     "test:payuni": "tsx --test tests/payuni/crypto.test.ts tests/payuni/invoice.test.ts tests/payuni/provider.test.ts",
+    "test:tappay": "tsx --test tests/tappay/client.test.ts",
     "payuni:check": "tsx scripts/payuni-check.ts",
     "test:invoice": "tsx --test tests/invoice/invoice.test.ts",
     "test:billing": "tsx --test tests/billing/fee.test.ts",
@@ -23,7 +24,7 @@
     "test:taxreg": "tsx --test tests/taxreg/taxreg.test.ts",
     "test:members": "tsx --test tests/members/members.test.ts",
     "test:branding": "tsx --test tests/branding/branding.test.ts",
-    "test:payments": "tsx --test tests/payments/parking.test.ts",
+    "test:payments": "tsx --test tests/payments/parking.test.ts tests/payments/tappay.test.ts",
     "test:alerts": "tsx --test tests/alerts/edgeOffline.test.ts",
     "test:platesearch": "tsx --test tests/platesearch/platesearch.test.ts tests/frontcrop/frontcrop.test.ts",
     "db:migrate:url": "node scripts/migrate.mjs"
