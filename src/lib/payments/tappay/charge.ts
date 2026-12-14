@@ -63,6 +63,12 @@ export async function chargeOrder(a: { orderNo: string; prime: string; origin: s
     return { next: "result", orderNo: o.order_no };
   }
   const raw = { ...maskTappayRaw({ status: res.status, msg: res.msg, rec_trade_id: res.recTradeId, order_number: res.orderNumber, amount: res.amount, acquirer: res.acquirer }) };
+  // 記下 TapPay 交易編號：3D 驗證回來後用它查詢結果
+  if (res.recTradeId) {
+    await pool().query(
+      `UPDATE payment_transactions SET provider_txn_id = $2, raw_payload = $3
+        WHERE payment_order_id = $1 AND kind = 'create' AND result_status = 'charging'`, [o.id, res.recTradeId, raw]);
+  }
 
   if (res.status === 0 && res.paymentUrl) {
     // 3D 驗證：訂單維持 pending，等 Backend Notify／查詢

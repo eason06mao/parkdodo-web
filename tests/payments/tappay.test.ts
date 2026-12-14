@@ -26,7 +26,13 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     return Response.json({ status: 0, msg: "Success", rec_trade_id: "DOK1", order_number: body.order_number, amount: body.amount, acquirer: "TW_CTBC", card_info: { last_four: "4242" } });
   }
   if (u.endsWith("/transaction/query")) {
-    return Response.json({ status: 0, msg: "Success", trade_records: records[body.filters.order_number] ?? [] });
+    // 跟真的 TapPay 一樣：查不到回 status 2「End of list」；可用 rec_trade_id 或 order_number 查
+    const f = body.filters;
+    const list = f.rec_trade_id
+      ? Object.values(records).flat().filter((r) => (r as { rec_trade_id: string }).rec_trade_id === f.rec_trade_id)
+      : records[f.order_number] ?? [];
+    if (!list.length) return Response.json({ status: 2, msg: "End of list" });
+    return Response.json({ status: 0, msg: "Success", trade_records: list });
   }
   return Response.json({ status: 915, msg: "?" });
 }) as typeof fetch;
@@ -151,4 +157,26 @@ test("卡片被拒 → 訂單失敗、告訴車主原因；銀行逾時 → 確�
   records[b.co.orderNo] = [{ rec_trade_id: "DLATE", order_number: b.co.orderNo, bank_transaction_id: b.co.orderNo, amount: b.amount, record_status: 1 }];
   const after = await pay.refreshOrder(b.co.orderNo);
   assert.equal(after?.status, "paid");
+});
+
+test("3D：查詢查不到（TapPay 回 2 End of list）不算錯誤；用扣款時記下的交易編號查到後入帳", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { chargeOrder } = await import("../../src/lib/payments/tappay/charge");
+  const plate = `TPR${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`;
+  plates.push(plate);   // 測試結束一起清掉
+  const { co, amount } = await newOrder(plate, 120);
+  const r = await chargeOrder({ orderNo: co.orderNo, prime: "prime_3ds", origin: "https://pay.example" });
+  assert.equal(r.next, "redirect");
+  const saved = (await (await db()).query(
+    "SELECT t.provider_txn_id FROM payment_transactions t JOIN payment_orders o ON o.id = t.payment_order_id WHERE o.order_no = $1 AND t.kind = 'create' AND t.result_status = 'charging'", [co.orderNo])).rows[0];
+  assert.equal(saved.provider_txn_id, "D3DS");
+  // 還查不到：不丟錯，維持確認中
+  const before = calls.length;
+  assert.equal((await pay.refreshOrder(co.orderNo))?.status, "pending");
+  const q = calls.slice(before).filter((c) => c.path.endsWith("/transaction/query"));
+  assert.equal((q[0].body.filters as { rec_trade_id?: string }).rec_trade_id, "D3DS");
+  // TapPay 有紀錄了（用交易編號查得到）→ 入帳
+  records["other-key"] = [{ rec_trade_id: "D3DS", order_number: co.orderNo, bank_transaction_id: co.orderNo, amount, record_status: 1 }];
+  assert.equal((await pay.refreshOrder(co.orderNo))?.status, "paid");
+  delete records["other-key"];
 });
