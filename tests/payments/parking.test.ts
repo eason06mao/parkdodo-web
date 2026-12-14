@@ -76,7 +76,12 @@ test("報價 → 建立訂單 → NotifyURL 入帳 → 出口放行", { skip }, 
 
   const co = await pay.checkout({ quoteId: q.quoteId, invoice: { kind: "company", taxId: "10000004", title: "", email: "a@example.com" }, memberId: null, origin: "https://pd.example" });
   assert.match(co.orderNo, /^PD[A-Z0-9]{8,23}$/);
+  assert.equal(co.provider, "payuni");
+  assert.equal(co.kind, "form");
   assert.equal(co.form.action, "https://sandbox-api.payuni.com.tw/api/upp");
+  const acc = (await (await db()).query(
+    "SELECT pa.provider, pa.environment FROM payment_orders o JOIN payment_provider_accounts pa ON pa.id = o.provider_account_id WHERE o.order_no = $1", [co.orderNo])).rows[0];
+  assert.deepEqual(acc, { provider: "payuni", environment: "sandbox" });
   const inner = decrypt(co.form.fields.EncryptInfo, { hashKey: process.env.PAYUNI_HASH_KEY!, hashIV: process.env.PAYUNI_HASH_IV! });
   assert.equal(inner.MerTradeNo, co.orderNo);
   assert.equal(inner.TradeAmt, "150");

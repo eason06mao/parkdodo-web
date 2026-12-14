@@ -1,7 +1,8 @@
-// 停車繳費（雲端資料庫）：查詢應付金額 → 建立付款訂單 → 統一金流 UPP 付款頁 → NotifyURL 入帳 → 建立出場授權。
+// 停車繳費（雲端資料庫）：查詢應付金額 → 建立付款訂單 → 金流付款頁 → 金流通知入帳 → 建立出場授權。
+// 「哪一家金流」由付款介面（./provider）決定；這裡只處理跟金流無關的停車繳費規則。
 // 規則：
 //   1. 金額一律由雲端計算；報價 10 分鐘有效，逾時重新計算。
-//   2. 入帳只依「HashInfo 驗證通過」的 NotifyURL 或交易查詢結果；ReturnURL 只用來顯示。
+//   2. 入帳只依「驗證通過」的金流背景通知或交易查詢結果；導回頁面只用來顯示。
 //   3. 同一張訂單重複通知只處理一次（payment_orders 鎖定＋狀態判斷）。
 //   4. 付款成功：訂單 paid、停車紀錄累計已收、建立出場授權（寬限時間內可離場）、建立待開立的發票紀錄（開立主體＝該站統編）、
 //      通知工控機重新下載名單。
@@ -12,7 +13,8 @@ import { pool, tx } from "../db";
 import { currentSchedule, displayPlate, normalizePlate } from "../edge/service";
 import type { InvoiceChoice } from "../invoice";
 import { MAX_CANDIDATES, maskPlate, matchPlates, normalizeQuery } from "./plateSearch";
-import { buildUppForm, invoiceEnabled, loadPayuniConfig, parkingMethods, mapQueryResult, queryRows, queryTrade, type OrderOutcome, type PayuniConfig } from "./payuni/client";
+import { maskPayuniRaw } from "./payuni/provider";
+import { activeProvider, providerById, type CheckoutNext, type OrderOutcome, type PaymentProvider } from "./provider";
 
 export class PayError extends Error {
   constructor(message: string, public status = 422, public code = "invalid") { super(message); }
@@ -147,10 +149,10 @@ async function quoteSession(c: PoolClient, site: SiteRow, sessionId: string, now
 
 const newOrderNo = () => `PD${Date.now().toString(36).toUpperCase()}${randomBytes(4).toString("hex").toUpperCase()}`; // ≤ 25 字
 
-/** 建立付款訂單並產生 UPP 表單。同一台車有付款進行中時不重複建立（避免重複扣款）。 */
+/** 建立付款訂單，回傳繳費頁下一步（例如送到金流付款頁的表單）。同一台車有付款進行中時不重複建立（避免重複扣款）。 */
 export async function checkout(a: {
   quoteId: string; invoice: InvoiceChoice; memberId: string | null; origin: string; now?: Date;
-}): Promise<{ orderNo: string; amount: number; form: { action: string; fields: Record<string, string> } }> {
+}): Promise<{ orderNo: string; amount: number; provider: string } & CheckoutNext> {
   if (!/^[0-9a-f-]{36}$/.test(a.quoteId)) throw new PayError("報價不存在，請重新查詢。", 404, "quote_not_found");
   const now = a.now ?? new Date();
   await settlePendingBeforeRetry(a.quoteId);
@@ -164,8 +166,8 @@ export async function checkout(a: {
     if (amount <= 0) throw new PayError("這次停車不需要付款。", 409, "nothing_to_pay");
     const site = (await c.query("SELECT id, org_id, code, name FROM sites WHERE id = $1", [q.site_id])).rows[0] as SiteRow;
 
-    const cfg = loadPayuniConfig(process.env, site.code);
-    if (!cfg) throw new PayError("這個停車場的線上付款還沒開通，請按出口對講機。", 503, "payment_not_configured");
+    const provider = activeProvider();
+    if (!provider.account(site.code)) throw new PayError("這個停車場的線上付款還沒開通，請按出口對講機。", 503, "payment_not_configured");
 
     // 進行中的訂單：還沒到期就請車主回原本的付款頁；已到期的標為逾期
     const active = (await c.query(
@@ -178,7 +180,7 @@ export async function checkout(a: {
       await c.query("UPDATE payment_orders SET status = 'expired', updated_at = now() WHERE order_no = $1", [active.order_no]);
     }
 
-    const account = await providerAccount(c, site, cfg);
+    const account = await providerAccount(c, site, provider);
     const orderNo = newOrderNo();
     const expiresAt = new Date(now.getTime() + QUOTE_TTL_MIN * 60_000);
     await c.query(
@@ -191,65 +193,60 @@ export async function checkout(a: {
       "INSERT INTO payment_transactions (payment_order_id, kind, amount, result_status) SELECT id, 'create', $2, 'pending' FROM payment_orders WHERE order_no = $1",
       [orderNo, amount]);
 
-    const qs = `site=${encodeURIComponent(site.code)}`;
-    const form = buildUppForm(cfg, {
-      merTradeNo: orderNo, amount, prodDesc: `${site.name} 停車費 ${displayPlate(q.plate_no)}`,
-      returnUrl: `${a.origin}/api/payments/payuni/return?${qs}`, notifyUrl: `${a.origin}/api/payments/payuni/notify?${qs}`,
-      backUrl: `${a.origin}/pay?${qs}`, expireSec: QUOTE_TTL_MIN * 60, methods: parkingMethods(process.env),
-      invoice: invoiceEnabled(process.env, site.code),
+    const next = provider.startCheckout({
+      orderNo, amount, siteCode: site.code, siteName: site.name, plateDisplay: displayPlate(q.plate_no),
+      origin: a.origin, expireSec: QUOTE_TTL_MIN * 60,
     });
-    return { orderNo, amount, form: { action: form.action, fields: form.fields as unknown as Record<string, string> } };
+    return { orderNo, amount, provider: provider.id, ...next };
   });
 }
 
 /**
- * 車主重新付款時（例如在付款頁按「上一頁」），同一台車還有未到期的付款訂單：先向統一金流查詢那一筆。
+ * 車主重新付款時（例如在付款頁按「上一頁」），同一台車還有未到期的付款訂單：先向「建立那筆訂單的金流」查詢。
  *   已付款 → 入帳並告訴車主已經付過；失敗、未付款、查無交易 → 把舊訂單標為逾期，讓車主重新付款；
  *   查詢失敗或結果不明 → 維持擋下（寧可請車主稍候，也不要重複扣款）。
  */
 async function settlePendingBeforeRetry(quoteId: string) {
   const r = (await pool().query(
-    `SELECT o.order_no, o.amount, o.status, s.code FROM parking_fee_quotes q JOIN payment_orders o ON o.session_id = q.session_id
-     JOIN sites s ON s.id = o.site_id
+    `SELECT o.order_no, o.amount, o.status, s.code, pa.provider FROM parking_fee_quotes q JOIN payment_orders o ON o.session_id = q.session_id
+     JOIN sites s ON s.id = o.site_id LEFT JOIN payment_provider_accounts pa ON pa.id = o.provider_account_id
      WHERE q.id = $1 AND q.status = 'active' AND q.expires_at > now()      -- 只有真的要建立新訂單時才處理
        AND o.status IN ('created','pending') AND o.expires_at > now()`, [quoteId])).rows[0];
   if (!r) return;
-  const cfg = loadPayuniConfig(process.env, r.code);
-  if (!cfg) return;
-  let row;
+  const provider = providerById(r.provider);
+  if (!provider?.account(r.code)) return;   // 那一家已經沒有設定：維持擋下，等到期
+  let found;
   try {
-    const res = await queryTrade(cfg, r.order_no);
-    row = queryRows(res.data)[0];
+    found = await provider.query(r.code, r.order_no, Number(r.amount));
   } catch (e) {
-    console.warn("[pay retry] 查詢失敗，維持擋下", r.order_no, e instanceof Error ? e.message : e);
+    console.warn("[pay retry] 查詢失敗或資料不符，維持擋下", r.order_no, e instanceof Error ? e.message : e);
     return;
   }
-  if (row) {
-    let outcome: OrderOutcome;
-    try { outcome = mapQueryResult(row, { merTradeNo: r.order_no, amount: Number(r.amount) }); } catch { return; }
+  if (found) {
+    const { outcome, raw } = found;
     if (outcome.kind === "paid") {
-      await applyOutcome(r.order_no, outcome, "query", maskRaw(row));
+      await applyOutcome(r.order_no, outcome, "query", raw);
       throw new PayError("這台車剛才已經付款完成，不用再付。請在 15 分鐘內出場。", 409, "already_paid");
     }
     if (outcome.kind === "unknown") return;
-    if (outcome.kind === "failed") { await applyOutcome(r.order_no, outcome, "query", maskRaw(row)); return; }
+    if (outcome.kind === "failed") { await applyOutcome(r.order_no, outcome, "query", raw); return; }
   }
   // 查無交易（付款頁沒建立成功）或還沒付款（車主離開付款頁）：舊訂單作廢，可以重新付款
   await pool().query("UPDATE payment_orders SET status = 'expired', updated_at = now() WHERE order_no = $1 AND status IN ('created','pending')", [r.order_no]);
 }
 
 /** 金流商店帳號（payment_provider_accounts）：依環境變數自動登記，只存商店代號與金鑰的參照名稱 */
-async function providerAccount(c: PoolClient, site: SiteRow, cfg: PayuniConfig): Promise<string> {
-  const ref = process.env[`PAYUNI_MER_ID_${site.code.toUpperCase()}`] ? `env:PAYUNI_*_${site.code.toUpperCase()}` : "env:PAYUNI_*";
+async function providerAccount(c: PoolClient, site: SiteRow, provider: PaymentProvider): Promise<string> {
+  const acc = provider.account(site.code)!;
   const r = await c.query(
     `INSERT INTO payment_provider_accounts (owner_org_id, provider, environment, merchant_no, credentials_ref, status)
-     VALUES ($1, 'payuni', $2, $3, $4, 'active')
+     VALUES ($1, $2, $3, $4, $5, 'active')
      ON CONFLICT (provider, environment, merchant_no) DO UPDATE SET credentials_ref = EXCLUDED.credentials_ref, status = 'active' RETURNING id`,
-    [site.org_id, cfg.env, cfg.merId, ref]);
+    [site.org_id, provider.id, acc.env, acc.merchantNo, acc.credentialsRef]);
   return r.rows[0].id;
 }
 
-/** 依付款結果更新訂單（NotifyURL 或交易查詢）。重複通知只處理一次。 */
+/** 依付款結果更新訂單（金流背景通知或交易查詢）。重複通知只處理一次。 */
 export async function applyOutcome(orderNo: string, outcome: OrderOutcome, source: "webhook" | "query", raw: Record<string, unknown>) {
   return tx(async (c) => {
     const o = (await c.query("SELECT * FROM payment_orders WHERE order_no = $1 FOR UPDATE", [orderNo])).rows[0];
@@ -313,7 +310,7 @@ async function markPaid(c: PoolClient, o: Record<string, unknown>, p: Extract<Or
 export interface OrderView {
   orderNo: string; status: string; amount: number; plate: string; siteCode: string; siteName: string;
   paidAt: string | null; exitUntil: string | null; method: string | null;
-  /** 付款失敗時：統一金流回覆的原因、這台車最近 1 小時失敗幾次（給車主換卡或改按對講機的提示） */
+  /** 付款失敗時：金流回覆的原因、這台車最近 1 小時失敗幾次（給車主換卡或改按對講機的提示） */
   failReason: string | null; recentFailures: number; plateNo: string;
 }
 
@@ -335,23 +332,20 @@ export async function getOrder(orderNo: string): Promise<OrderView | null> {
   };
 }
 
-/** 結果還沒確定的訂單：向統一金流查詢一次並更新（付款完成頁輪詢時、或背景排程使用） */
+/** 結果還沒確定的訂單：向建立這筆訂單的金流查詢一次並更新（付款完成頁輪詢時、或背景排程使用） */
 export async function refreshOrder(orderNo: string): Promise<OrderView | null> {
   const o = await getOrder(orderNo);
   if (!o || !["pending", "unknown", "created"].includes(o.status)) return o;
-  const cfg = loadPayuniConfig(process.env, o.siteCode);
-  if (!cfg) return o;
-  const res = await queryTrade(cfg, orderNo);
-  const row = queryRows(res.data)[0];
-  if (!row) return o;
-  const amount = (await pool().query("SELECT amount FROM payment_orders WHERE order_no = $1", [orderNo])).rows[0].amount;
-  const outcome = mapQueryResult(row, { merTradeNo: orderNo, amount: Number(amount) });
-  if (outcome.kind === "paid" || outcome.kind === "failed") await applyOutcome(orderNo, outcome, "query", maskRaw(row));
+  const r = (await pool().query(
+    `SELECT o.amount, pa.provider FROM payment_orders o LEFT JOIN payment_provider_accounts pa ON pa.id = o.provider_account_id
+     WHERE o.order_no = $1`, [orderNo])).rows[0];
+  const provider = r && providerById(r.provider);
+  if (!provider?.account(o.siteCode)) return o;
+  const found = await provider.query(o.siteCode, orderNo, Number(r.amount));
+  if (!found) return o;
+  if (found.outcome.kind === "paid" || found.outcome.kind === "failed") await applyOutcome(orderNo, found.outcome, "query", found.raw);
   return getOrder(orderNo);
 }
 
-/** 存進 raw_payload 前遮掉卡號等敏感欄位 */
-export function maskRaw(d: Record<string, unknown>): Record<string, unknown> {
-  const keep = ["Status", "Message", "MerID", "MerTradeNo", "TradeNo", "TradeAmt", "TradeStatus", "PaymentType", "PaymentDay", "DataSource"];
-  return Object.fromEntries(Object.entries(d).filter(([k]) => keep.includes(k)));
-}
+/** 統一金流資料存進 raw_payload 前遮掉敏感欄位（舊名稱，保留給既有程式使用） */
+export const maskRaw = maskPayuniRaw;
