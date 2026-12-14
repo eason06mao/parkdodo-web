@@ -57,7 +57,9 @@ t("心跳與設定下載：車道、設備、費率", async (c) => {
   const cfg = await getConfig(c, gw);
   assert.deepEqual(cfg.lanes.map((l) => l.code), ["IN-1", "OUT-1"]);
   assert.equal(cfg.lanes[0].devices.find((d) => d.type === "lpr_camera")?.ip, "192.168.55.100");
-  assert.equal(cfg.rates?.base.unitPrice, 30);
+  assert.equal(cfg.rates?.base.unitPrice, 20);          // 兩站費率（2026-12-14）：每半小時 20 元
+  assert.equal(cfg.rates?.base.dailyCap, 180);
+  assert.equal(cfg.rates?.base.capWindow, "rolling_12h");
   const g = await c.query("SELECT status, last_status FROM edge_gateways WHERE id = $1", [gw.id]);
   assert.equal(g.rows[0].status, "online");
   assert.equal(g.rows[0].last_status.queueDepth, 3);

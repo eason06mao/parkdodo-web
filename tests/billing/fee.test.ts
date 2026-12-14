@@ -69,6 +69,24 @@ test("當日上限（入場起每 24 小時）", () => {
   assert.equal(r.amount, 260);
 });
 
+test("南屯、沙鹿費率：每半小時 20 元，入場起每 12 小時最高 180 元（業主 2026-12-14）", () => {
+  const S: RatePlan = { ...P, unitPrice: 20, dailyCap: 180, capWindow: "rolling_12h" };
+  const at = (min: number) => new Date(Date.parse(T0) + min * 60_000).toISOString();
+  assert.equal(validatePlan(S), null);
+  assert.equal(calculateFee(S, T0, at(10)).amount, 0);           // 10 分鐘內免費
+  assert.equal(calculateFee(S, T0, at(11)).amount, 20);          // 第 11 分鐘起從入場算，半小時 20
+  assert.equal(calculateFee(S, T0, at(60)).amount, 40);
+  assert.equal(calculateFee(S, T0, at(240)).amount, 160);        // 4 小時
+  assert.equal(calculateFee(S, T0, at(270)).amount, 180);        // 4.5 小時到 180
+  assert.equal(calculateFee(S, T0, at(720)).amount, 180);        // 12 小時整仍 180
+  assert.equal(calculateFee(S, T0, at(721)).amount, 200);        // 12 小時 01 分起第二輪累加
+  const twenty = calculateFee(S, T0, at(1200));                  // 20 小時
+  assert.deepEqual(twenty.periods.map((p) => [p.key, p.units, p.charged]), [["H1", 24, 180], ["H2", 16, 180]]);
+  assert.equal(twenty.amount, 360);
+  assert.equal(calculateFee(S, T0, at(1440)).amount, 360);       // 24 小時
+  assert.equal(calculateFee(S, T0, at(1441)).amount, 380);       // 24 小時 01 分：第三輪
+});
+
 test("促銷檔期：入場時在檔期內就用促銷價，到期自動切回", () => {
   const sch: RateSchedule = { base: P, promotions: [{ id: "p1", name: "週年慶", startsAt: "2026-11-01T00:00:00+08:00", endsAt: "2026-11-08T00:00:00+08:00", overrides: { unitPrice: 20 } }] };
   assert.equal(quote(sch, T0, m(60)).amount, 40);

@@ -11,6 +11,7 @@ const plans: RatePlan[] = [
   { ...DEFAULT_PLAN, freeMinutes: 0, unitMinutes: 60, unitPrice: 50 },
   { ...DEFAULT_PLAN, overstayMode: "from_grace_end" },
   { ...DEFAULT_PLAN, promoMode: "segmented" },
+  { ...DEFAULT_PLAN, unitPrice: 20, dailyCap: 180, capWindow: "rolling_12h" },   // 南屯、沙鹿 2026-12-14 起
 ];
 const promo = [{ id: "p1", name: "週末優惠", startsAt: "2026-11-07T00:00:00+08:00", endsAt: "2026-11-09T00:00:00+08:00", overrides: { unitPrice: 10, dailyCap: null } }];
 const schedules: RateSchedule[] = [
@@ -20,7 +21,7 @@ const schedules: RateSchedule[] = [
   { base: { ...plans[2] }, promotions: [{ ...promo[0], overrides: { freeMinutes: 30 } }] },
 ];
 const entries = ["2026-11-06T22:47:13+08:00", "2026-11-07T10:00:00+08:00", "2026-11-08T23:30:30+08:00"];
-const durationsSec = [0, 59, 600, 659, 660, 661, 1799, 1800, 1801, 3600, 3661, 5400, 7261, 36000, 86399, 86400, 90061, 180000];
+const durationsSec = [0, 59, 600, 659, 660, 661, 1799, 1800, 1801, 3600, 3661, 5400, 7261, 16200, 16260, 36000, 43199, 43200, 43260, 72000, 86399, 86400, 90061, 180000];
 
 const vectors: unknown[] = [];
 schedules.forEach((s, si) => {

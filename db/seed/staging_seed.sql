@@ -103,3 +103,21 @@ WITH upd AS (
   RETURNING d.site_id)
 UPDATE edge_gateways SET config_version = config_version + 1
  WHERE status <> 'retired' AND site_id IN (SELECT site_id FROM upd);
+
+-- 2026-12-14 業主確認兩站費率（與場內看板一致）：免費 10 分鐘、每半小時 20 元、入場起每 12 小時最高 180 元（超過 12 小時重新累計）。
+-- 只在該站目前生效的費率仍是最早的預設值（每 30 分鐘 30 元、不設上限）時才改；之後在後台改過的不會被蓋掉。
+-- 新版本從現在起生效；已在場內的車仍依入場時的費率計算。有改到就讓該站工控機重新下載設定。
+WITH cur AS (
+  SELECT v.id, v.site_id FROM fee_rate_versions v JOIN sites s ON s.id = v.site_id
+   WHERE s.code IN ('TXG001', 'TXG002') AND v.effective_to IS NULL
+     AND (v.rules->'base'->>'unitPrice')::int = 30 AND jsonb_typeof(v.rules->'base'->'dailyCap') = 'null'
+), closed AS (
+  UPDATE fee_rate_versions SET effective_to = now() WHERE id IN (SELECT id FROM cur) RETURNING site_id
+), ins AS (
+  INSERT INTO fee_rate_versions (site_id, version_no, rules, effective_from)
+  SELECT c.site_id, (SELECT max(version_no) + 1 FROM fee_rate_versions WHERE site_id = c.site_id),
+    '{"base":{"freeMinutes":10,"unitMinutes":30,"unitPrice":20,"precision":"minute","dailyCap":180,"capWindow":"rolling_12h","exitGraceMinutes":15,"promoMode":"entry_time","overstayMode":"recalc_from_entry"},"promotions":[]}',
+    now()
+  FROM closed c RETURNING site_id
+)
+UPDATE edge_gateways SET config_version = config_version + 1 WHERE status <> 'retired' AND site_id IN (SELECT site_id FROM ins);
