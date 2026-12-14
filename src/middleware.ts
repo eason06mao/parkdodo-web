@@ -27,6 +27,10 @@ export async function middleware(req: NextRequest) {
   if (req.nextUrl.pathname === "/" && (req.headers.get("host") ?? "").startsWith("admin.")) {
     const url = req.nextUrl.clone(); url.pathname = "/console"; return NextResponse.redirect(url, 307);
   }
+  // pay.parkdodo.tw 開首頁直接進繳費頁（沒帶站點時讓車主選停車場）
+  if (req.nextUrl.pathname === "/" && (req.headers.get("host") ?? "").startsWith("pay.")) {
+    const url = req.nextUrl.clone(); url.pathname = "/pay"; return NextResponse.redirect(url, 307);
+  }
   const staging = process.env.STAGING_BASIC_AUTH;
   const expected = staging || process.env.ADMIN_GATE;
   const { pathname } = req.nextUrl;
