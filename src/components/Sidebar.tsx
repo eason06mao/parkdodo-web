@@ -19,7 +19,7 @@ const items = [
   { href: "/console/brand", label: "品牌設定", icon: "palette" },
 ] as const;
 
-export function Sidebar({ openIncidents, hidden = [], userName, userRole, brand }: { openIncidents: number; hidden?: string[]; userName: string; userRole: string; brand: Brand }) {
+export function Sidebar({ openIncidents, hidden = [], userName, userRole, brand, canLogout = false }: { openIncidents: number; hidden?: string[]; userName: string; userRole: string; brand: Brand; canLogout?: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="主選單" className="pd-sidebar">
@@ -52,6 +52,10 @@ export function Sidebar({ openIncidents, hidden = [], userName, userRole, brand 
         <div style={{ fontSize: 12, color: "var(--pd-night-muted)" }}>{userRole}</div>
         <div style={{ fontSize: 15, color: "#fff", marginTop: 4 }}>{userName}</div>
         <Link href="/m/gate" style={{ display: "inline-block", marginTop: 10, fontSize: 13, color: "#7FC4BC" }}>手機版遠端開閘</Link>
+        {canLogout && (
+          <button type="button" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }).catch(() => {}); window.location.href = "/login"; }}
+            style={{ display: "block", marginTop: 8, padding: 0, background: "none", border: 0, fontSize: 13, color: "#C9D1D6", cursor: "pointer" }}>登出</button>
+        )}
       </div>
     </nav>
   );

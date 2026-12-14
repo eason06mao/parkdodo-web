@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { accountsMode } from "@/lib/accounts/server";
 import { Icon } from "@/components/Icon";
 import { LoginForm } from "@/components/LoginForm";
 
 export const metadata: Metadata = { title: "登入" };
+export const dynamic = "force-dynamic";
 
 export default function LoginPage() {
   return (
@@ -30,7 +33,7 @@ export default function LoginPage() {
       </section>
 
       <section style={{ flex: "1 1 420px", display: "flex", alignItems: "center", justifyContent: "center", padding: "clamp(24px, 6vw, 72px)" }}>
-        <LoginForm />
+        <Suspense><LoginForm accounts={accountsMode()} /></Suspense>
       </section>
     </div>
   );

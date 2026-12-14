@@ -29,6 +29,8 @@ jobs:
         run: npm run test:payuni
       - name: TapPay 串接測試
         run: npm run test:tappay
+      - name: 後台登入加密測試
+        run: npm run test:accounts
       - name: 電子發票格式測試
         run: npm run test:invoice
       - name: 計費規則測試
@@ -111,6 +113,10 @@ jobs:
         env:
           DATABASE_URL: postgres://parkdodo:ci_only@localhost:5432/pdedge
         run: npm run test:alerts
+      - name: 後台個人帳號登入測試（密碼、兩步驟驗證、鎖定、登出）
+        env:
+          DATABASE_URL: postgres://parkdodo:ci_only@localhost:5432/pdedge
+        run: npm run test:accounts
 
   # main 合併後、兩項檢查都通過才部署測試站。尚未設定 GCP 變數時自動略過。
   deploy-staging:

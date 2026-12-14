@@ -32,8 +32,24 @@ export async function middleware(req: NextRequest) {
     const url = req.nextUrl.clone(); url.pathname = "/pay"; return NextResponse.redirect(url, 307);
   }
   const staging = process.env.STAGING_BASIC_AUTH;
-  const expected = staging || process.env.ADMIN_GATE;
   const { pathname } = req.nextUrl;
+
+  // 個人帳號模式（AUTH_ACCOUNTS=on）：取代共用門禁。車主頁面照舊公開；其他頁面要有登入 cookie，
+  // 真正的驗證（工作階段是否有效、是否通過兩步驟驗證、角色）在伺服器端 getCurrentUser() 做。
+  if (!staging && process.env.AUTH_ACCOUNTS?.trim() === "on") {
+    const isPublic = OPEN_PATHS.some((p) => pathname.startsWith(p)) || PUBLIC_EXACT.includes(pathname)
+      || [...PUBLIC_PATHS, "/login", "/api/auth/"].some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`) || pathname.startsWith(`${p}?`));
+    if (isPublic || req.cookies.get("pd_session")?.value) return NextResponse.next();
+    if (req.method === "GET" && (req.headers.get("accept") ?? "").includes("text/html")) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/login";
+      url.search = `?next=${encodeURIComponent(pathname + req.nextUrl.search)}`;
+      return NextResponse.redirect(url, 303);
+    }
+    return NextResponse.json({ error: "unauthorized", message: "請先登入後台。" }, { status: 401 });
+  }
+
+  const expected = staging || process.env.ADMIN_GATE;
   if (!expected || OPEN_PATHS.some((p) => pathname.startsWith(p))) return NextResponse.next();
   if (!staging && PUBLIC_EXACT.includes(pathname)) return NextResponse.next();
   if (!staging && PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`) || pathname.startsWith(`${p}?`))) {

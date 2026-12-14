@@ -15,7 +15,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (!can(user, "edge.pair")) return NextResponse.json({ error: "forbidden", message: "工控機配對只限總部。" }, { status: 403 });
   if (!dbConfigured()) return NextResponse.json({ error: "db_not_configured", message: "雲端資料庫尚未設定，這組配對碼只是示意。" }, { status: 503 });
 
-  const email = actorEmail(user.id);
+  const email = actorEmail(user);
   const r = await createPairingForSite(site.code, `${site.name}工控機`, email);
   if (!r) return NextResponse.json({ error: "not_found", message: `雲端資料庫沒有站點 ${site.code}。` }, { status: 404 });
   auditEntries.unshift({ at: new Date().toISOString(), actor: user.name, action: "產生配對碼", target: `${site.name}（${site.code}）`, orgId: site.orgId });
