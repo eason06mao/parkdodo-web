@@ -95,14 +95,25 @@ export interface TradeRecord {
   record_status: number; bank_result_code?: string; bank_result_msg?: string; acquirer?: string; payment_method?: string;
 }
 
-/** Record API：用訂單編號查（filters.time 最長 90 天；查最近 30 天）。回傳該訂單的交易紀錄（可能 0 筆）。 */
-export async function queryByOrderNo(cfg: TappayConfig, orderNo: string, now = Date.now()): Promise<{ status: number; msg: string; records: TradeRecord[] }> {
-  const d = await call(cfg, "transaction/query", {
-    records_per_page: 50, page: 0,
-    filters: { order_number: orderNo, time: { start_time: now - 30 * 86_400_000, end_time: now + 600_000 } },
-  });
-  const list = Array.isArray(d.trade_records) ? (d.trade_records as TradeRecord[]) : [];
-  return { status: Number(d.status), msg: String(d.msg ?? ""), records: list.filter((r) => r.order_number === orderNo) };
+/**
+ * Record API：查一筆訂單的交易紀錄（filters.time 最長 90 天；查最近 30 天）。
+ * 有 TapPay 交易編號（rec_trade_id，扣款時回傳）就用它查，TapPay 文件建議 3D 交易這樣確認；沒有才用訂單編號。
+ * 查不到時 TapPay 回 status 2「End of list」：這不是錯誤，回傳 0 筆（狀態視為 0）。
+ */
+export async function queryByOrderNo(cfg: TappayConfig, orderNo: string, now = Date.now(), recTradeId?: string | null): Promise<{ status: number; msg: string; records: TradeRecord[] }> {
+  const time = { start_time: now - 30 * 86_400_000, end_time: now + 600_000 };
+  const run = async (filters: Record<string, unknown>) => {
+    const d = await call(cfg, "transaction/query", { records_per_page: 50, page: 0, filters: { ...filters, time } });
+    const status = Number(d.status);
+    if (status === 2) return { status: 0, msg: "End of list", records: [] as TradeRecord[] };
+    const list = Array.isArray(d.trade_records) ? (d.trade_records as TradeRecord[]) : [];
+    return { status, msg: String(d.msg ?? ""), records: list.filter((r) => r.order_number === orderNo) };
+  };
+  if (recTradeId) {
+    const r = await run({ rec_trade_id: recTradeId });
+    if (r.status !== 0 || r.records.length) return r;
+  }
+  return run({ order_number: orderNo });
 }
 
 /** record_status：-1 ERROR、0 AUTH、1 OK、2 PARTIALREFUNDED、3 REFUNDED、4 PENDING、5 CANCEL */
