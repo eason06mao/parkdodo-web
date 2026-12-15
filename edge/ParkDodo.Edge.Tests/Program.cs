@@ -103,6 +103,58 @@ Check("事件都有寫入佇列", events.Count(e => e.Type == "plate_read") >= 5
 Check("斷網放行有記錄待補收金額", events.Any(e => e.Type == "gate_opened" && e.Payload is { } p && p.ContainsKey("offlineUnpaidAmount")));
 Check("事件 uid 格式符合雲端規則", events.All(e => System.Text.RegularExpressions.Regex.IsMatch(e.Uid, @"^[\w.:-]{8,100}$")));
 
+// ---- 顯示板文字與滿位
+Check("顯示板：預設文字代入車牌", DisplayTexts.Render(null, "entry_car", "ABC-1234").SequenceEqual(new[] { "ABC-1234", "歡迎光臨", "" }));
+Check("顯示板：代入金額、空位", DisplayTexts.Render(null, "exit_unpaid", amount: 120)[1] == "120 元" && DisplayTexts.Render(null, "entry_idle", free: 12)[0] == "空位 12");
+Check("顯示板：超過 4 個中文字會裁掉", DisplayTexts.Fit("歡迎光臨本場") == "歡迎光臨" && DisplayTexts.Fit("ABCD-12345") == "ABCD-123");
+Check("顯示板：雲端文字優先", DisplayTexts.Render(new Dictionary<string, string[]> { ["entry_car"] = new[] { "{車牌}", "您好", "" } }, "entry_car", "X")[1] == "您好");
+Check("月租保留 17:30–08:00 跨午夜", DisplayTexts.InReserveWindow(new TimeSpan(23, 0, 0), "17:30", "08:00") && !DisplayTexts.InReserveWindow(new TimeSpan(12, 0, 0), "17:30", "08:00"));
+Check("空位：保留時段扣保留數", DisplayTexts.FreeSpaces(30, 20, 2, 8, true) == 2 && DisplayTexts.FreeSpaces(30, 20, 2, 8, false) == 8);
+
+var fullState = new LocalState();
+fullState.Apply(new EdgeConfig
+{
+    OpenSessions = { new OpenSession("f1", "AAA-1111", now.AddMinutes(-30), 0), new OpenSession("f2", "BBB-2222", now.AddMinutes(-20), 0) },
+    MonthlyWhitelist = { new MonthlyPlate("MON-7777", "M7", DateTime.Now.AddDays(10).ToString("yyyy-MM-dd")) },
+    Display = new DisplayConfig { TotalSpaces = 2, MonthlyReserve = 0, FullBlocksEntry = true },
+});
+var ob3 = new Outbox(Path.Combine(dir, "ob3"));
+var fullCtx = new LaneController.Context(settings, ob3, fullState, () => null, "TST", () => { });
+var fullCam = new SimCamera("IN2");
+var fullLane = new LaneController(fullCtx, new LaneConfig { Code = "IN-2", Direction = "entry" }, fullCam, new FkDisplay(fullCam, 100), "cam-in2", 0, 1);
+Check("滿位：空位為 0", fullState.FreeSpaces(DateTime.Now) == 0);
+fullCam.InjectPlate("NEW-5555");
+Check("滿位：臨停車不開閘", fullCam.GateOpens == 0 && fullState.Inside("NEW5555") is null);
+Check("滿位：事件標記 refused=full（雲端不建立紀錄）", ob3.Peek(10).Any(p => p.Event.Payload is { } pl && pl.TryGetValue("refused", out var v) && v?.ToString() == "full"));
+fullCam.InjectPlate("MON-7777");
+Check("滿位：月租車照常開閘", fullCam.GateOpens == 1);
+fullState.Display!.FullBlocksEntry = false;
+fullCam.InjectPlate("NEW-6666");
+Check("滿位不開閘關閉時：照常開閘", fullCam.GateOpens == 2);
+var sentBefore = fullCam.Rs485Sent.Count;
+fullLane.Tick();
+Check("入口：忙碌中不送平常顯示", fullCam.Rs485Sent.Count == sentBefore);
+
+var idleState = new LocalState();
+idleState.Apply(new EdgeConfig { Display = new DisplayConfig { TotalSpaces = 30 } });
+var idleCam = new SimCamera("IN3");
+var idleLane = new LaneController(new LaneController.Context(settings, ob3, idleState, () => null, "TST", () => { }),
+    new LaneConfig { Code = "IN-3", Direction = "entry" }, idleCam, new FkDisplay(idleCam, 100), "cam-in3", 0, 1);
+idleLane.Tick();
+var idlePkt = idleCam.Rs485Sent.LastOrDefault();
+Check("入口：平常顯示「空位 30」（第 2 行、常駐）", idleCam.Rs485Sent.Count == 1 && idlePkt is not null
+    && FindBytes(idlePkt, System.Text.Encoding.BigEndianUnicode.GetBytes("空位 30")) && FindBytes(idlePkt, new byte[] { 2, 0, 2, 0 }));
+idleLane.Tick();
+Check("入口：數字沒變不重送", idleCam.Rs485Sent.Count == 1);
+Check("沒有顯示板設定（舊版雲端）時不顯示空位、不擋車", st.FreeSpaces(DateTime.Now) is null);
+
 Directory.Delete(dir, true);
 Console.WriteLine(failed == 0 ? $"ALL EDGE TESTS PASSED（{passed} 項）" : $"{failed} 項失敗，{passed} 項通過");
 return failed == 0 ? 0 : 1;
+
+static bool FindBytes(byte[] hay, byte[] needle)
+{
+    for (var i = 0; i + needle.Length <= hay.Length; i++)
+        if (hay.AsSpan(i, needle.Length).SequenceEqual(needle)) return true;
+    return false;
+}

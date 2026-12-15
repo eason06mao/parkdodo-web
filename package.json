@@ -21,6 +21,7 @@
     "test:billing": "tsx --test tests/billing/fee.test.ts",
     "test:roles": "tsx --test tests/roles/roles.test.ts",
     "test:edge": "tsx --test tests/edge/edge.test.ts",
+    "test:display": "tsx --test tests/display/display.test.ts",
     "test:monthly": "tsx --test tests/monthly/monthly.test.ts",
     "test:taxreg": "tsx --test tests/taxreg/taxreg.test.ts",
     "test:members": "tsx --test tests/members/members.test.ts",

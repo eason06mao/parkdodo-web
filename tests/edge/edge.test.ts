@@ -9,6 +9,7 @@ import {
   type EdgeEvent, type Gateway,
 } from "../../src/lib/edge/service";
 import { liveLaneCodes, saveSnapshot, watchLane } from "../../src/lib/edge/live";
+import { saveDisplay } from "../../src/lib/displayServer";
 
 const url = process.env.DATABASE_URL;
 const SITE = "00000000-0000-4000-8000-000000000201";
@@ -237,3 +238,34 @@ t("即時影像快照：沒人看不收；有人看時工控機會收到車道�
   await c.query("UPDATE lanes SET live_view_until = now() - interval '1 minute' WHERE id = $1", [lane]);
   assert.deepEqual(await liveLaneCodes(c, gw), []);
 });
+
+t("顯示板：設定檔帶預設文字；後台儲存後版本＋1、工控機拿到新文字；滿位不開閘不建立紀錄", async (c) => {
+  const { gw } = await paired(c);
+  const cfg = await getConfig(c, gw);
+  assert.equal(cfg.display.totalSpaces, 30);
+  assert.deepEqual(cfg.display.texts.entry_idle, ["空位 {剩餘}", "", ""]);
+  assert.equal(cfg.display.fullBlocksEntry, false);
+
+  const texts = structuredClone(cfg.display.texts);
+  texts.entry_car = ["{車牌}", "您好", ""];
+  assert.equal(await saveDisplay(c, "TXG001", { texts, monthlyReserve: 5, reserveFrom: "17:30", reserveUntil: "08:00", fullBlocksEntry: true }, "nobody@example.com"), true);
+  const gw2 = (await authenticateById(c, gw.id))!;
+  assert.equal(gw2.configVersion, gw.configVersion + 1);
+  const cfg2 = await getConfig(c, gw2);
+  assert.deepEqual(cfg2.display.texts.entry_car, ["{車牌}", "您好", ""]);
+  assert.equal(cfg2.display.monthlyReserve, 5);
+  assert.equal(cfg2.display.reserveUntil, "08:00");
+
+  const plate = rp();
+  const [r] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 1, { plate, confidence: 0.95, payload: { refused: "full" } })]);
+  assert.equal(r.status, "accepted");
+  assert.deepEqual(r.decision, { action: "hold", reason: "full" });
+  const n = await c.query("SELECT count(*)::int n FROM parking_sessions WHERE plate_no = $1", [plate.replace("-", "")]);
+  assert.equal(n.rows[0].n, 0);
+});
+
+async function authenticateById(c: pg.PoolClient, id: string): Promise<Gateway | null> {
+  const r = (await c.query(
+    "SELECT g.id, g.site_id, g.config_version, s.code, s.org_id FROM edge_gateways g JOIN sites s ON s.id = g.site_id WHERE g.id = $1", [id])).rows[0];
+  return r ? { id: r.id, siteId: r.site_id, siteCode: r.code, orgId: r.org_id, configVersion: Number(r.config_version) } : null;
+}

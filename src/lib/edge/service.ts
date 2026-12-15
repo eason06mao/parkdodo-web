@@ -4,6 +4,7 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { PoolClient } from "pg";
 import { exitCheck, quote, type RateSchedule } from "../billing/fee";
+import { edgeDisplayConfig } from "../displayServer";
 
 export type Db = Pick<PoolClient, "query">;
 
@@ -121,7 +122,7 @@ export async function currentSchedule(db: Db, siteId: string, at = new Date()): 
 }
 
 export async function getConfig(db: Db, gw: Gateway) {
-  const site = (await db.query("SELECT id, code, name, timezone FROM sites WHERE id = $1", [gw.siteId])).rows[0];
+  const site = (await db.query("SELECT id, code, name, timezone, total_spaces FROM sites WHERE id = $1", [gw.siteId])).rows[0];
   const lanes = (await db.query("SELECT id, code, direction, is_active FROM lanes WHERE site_id = $1 ORDER BY code", [gw.siteId])).rows;
   const devices = (await db.query(
     "SELECT id, lane_id, device_type, vendor, model, host(ip_address) AS ip, rs485_address, connection, capabilities FROM devices WHERE site_id = $1 AND status <> 'retired' ORDER BY device_type, id",
@@ -154,6 +155,7 @@ export async function getConfig(db: Db, gw: Gateway) {
     monthlyWhitelist: monthly.map((m) => ({ plate: m.plate_no, contractNo: m.contract_no, endsOn: m.ends_on instanceof Date ? m.ends_on.toISOString().slice(0, 10) : m.ends_on })),
     openSessions: open.map((s) => ({ id: s.id, plate: s.plate_no, entryAt: new Date(s.entry_at).toISOString(), paid: Number(s.total_charged) })),
     payUrlBase: process.env.PUBLIC_BASE_URL ? `${process.env.PUBLIC_BASE_URL}/pay?site=${site.code}` : null,
+    display: await edgeDisplayConfig(db, site.code, Number(site.total_spaces)),
   };
 }
 
@@ -177,7 +179,7 @@ export interface EdgeEvent {
 export type Decision =
   | { action: "open"; reason: "entry" | "already_inside" | "paid" | "monthly" | "free" }
   | { action: "pay"; amount: number; reason: "unpaid" | "overstay" }
-  | { action: "hold"; reason: "no_entry_record" | "lane_inactive" | "low_confidence" };
+  | { action: "hold"; reason: "no_entry_record" | "lane_inactive" | "low_confidence" | "full" };
 
 export interface EventResult {
   uid: string;
@@ -254,6 +256,8 @@ async function processEvent(db: Db, gw: Gateway, e: EdgeEvent, lane: { id: strin
 
   if (e.type === "plate_read" && plate) {
     if (!lane.active) return { decision: { action: "hold", reason: "lane_inactive" } };
+    // 工控機判定臨停車位已滿、沒有開閘：不建立停車紀錄
+    if (isEntry && e.payload?.refused === "full") return { decision: { action: "hold", reason: "full" } };
     if (isEntry) return entry(db, gw, e, lane.id, plate);
     if (isExit) return exitQuote(db, gw, e, plate);
     return {};

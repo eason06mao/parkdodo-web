@@ -17,6 +17,7 @@ public sealed class LocalState
     private readonly ConcurrentDictionary<string, string> _monthly = new();
     public RateSchedule? Rates { get; private set; }
     public string? PayUrlBase { get; private set; }
+    public DisplayConfig? Display { get; private set; }
 
     public static string Normalize(string plate) => new(plate.ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
 
@@ -35,6 +36,7 @@ public sealed class LocalState
         foreach (var m in c.MonthlyWhitelist) _monthly[Normalize(m.Plate)] = m.EndsOn;
         Rates = c.Rates is JsonObject r ? RateSchedule.FromJson(r) : null;
         PayUrlBase = c.PayUrlBase;
+        Display = c.Display;
     }
 
     public void Entered(string plate, DateTimeOffset at, string? sessionId)
@@ -55,6 +57,15 @@ public sealed class LocalState
         && DateOnly.TryParse(ends, out var d) && d >= DateOnly.FromDateTime(DateTime.Now);
     public bool IsAuthorized(string plate, DateTimeOffset at) => _authorized.TryGetValue(Normalize(plate), out var until) && until >= at;
     public int InsideCount => _inside.Count;
+
+    /// <summary>臨停可用空位；沒有顯示板設定（舊版雲端）或總車位 0 時回 null（不顯示、不擋車）</summary>
+    public int? FreeSpaces(DateTime localNow)
+    {
+        if (Display is not { TotalSpaces: > 0 } d) return null;
+        var monthly = _inside.Keys.Count(IsMonthly);
+        var active = DisplayTexts.InReserveWindow(localNow.TimeOfDay, d.ReserveFrom, d.ReserveUntil);
+        return DisplayTexts.FreeSpaces(d.TotalSpaces, _inside.Count - monthly, monthly, d.MonthlyReserve, active);
+    }
 
     /// <summary>斷網時的出口判斷（與雲端規則相同的順序：已付款 → 月租 → 費率計算）</summary>
     public Decision OfflineExit(string plate, DateTimeOffset at)

@@ -58,7 +58,7 @@ public sealed class EdgeAgent : IAsyncDisposable
 
         _ = Loop("心跳", TimeSpan.FromSeconds(15), Heartbeat);
         _ = Loop("指令", TimeSpan.FromSeconds(2), PollCommands);
-        _ = Loop("出口確認", TimeSpan.FromSeconds(2), () => { foreach (var l in _lanes.Values) if (l.IsExit) l.Tick(); return Task.CompletedTask; });
+        _ = Loop("車道", TimeSpan.FromSeconds(2), () => { foreach (var l in _lanes.Values) l.Tick(); return Task.CompletedTask; });
         _ = Loop("照片", TimeSpan.FromSeconds(10), UploadImages);
         _ = FlushLoop();
         StartWatchdog();

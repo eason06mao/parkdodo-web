@@ -45,6 +45,8 @@ jobs:
         run: npm run test:members
       - name: 品牌設定測試
         run: npm run test:branding
+      - name: 顯示板文字與剩餘車位測試
+        run: npm run test:display
       - name: 車牌搜尋與認車照片測試
         run: npm run test:platesearch
       - name: 正式建置
