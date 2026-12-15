@@ -14,8 +14,8 @@ public sealed class Settings
     /// <summary>斷網且未付款時：hold＝不開閘、顯示請按對講；open＝放行並記錄待補收</summary>
     public string OfflineUnpaidExit { get; set; } = "hold";
     public double MinConfidence { get; set; } = 0.7;
-    /// <summary>同一車道、同一車牌在幾秒內重複辨識只算一次</summary>
-    public int DuplicateSeconds { get; set; } = 10;
+    /// <summary>同一車道、同一車牌持續被辨識時，間隔幾秒內都只算一次（滑動視窗；程式最少用 30 秒）</summary>
+    public int DuplicateSeconds { get; set; } = 30;
     /// <summary>出口等待付款最長幾分鐘（期間每 2 秒向雲端確認）</summary>
     public int ExitWaitMinutes { get; set; } = 5;
     /// <summary>雷達通過訊號：rise＝IO 由 0 變 1 時算通過；fall＝由 1 變 0</summary>
