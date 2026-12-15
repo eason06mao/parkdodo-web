@@ -19,4 +19,6 @@ public interface ILaneCamera : IDisposable
     bool OpenGate(int relayIndex);
     /// <summary>經相機 RS-485 透傳資料（FK 顯示語音卡）</summary>
     bool SendRs485(byte[] data);
+    /// <summary>拍一張目前畫面（JPEG），給後台「即時影像」用；不支援或失敗回傳 null</summary>
+    byte[]? Snapshot() => null;
 }

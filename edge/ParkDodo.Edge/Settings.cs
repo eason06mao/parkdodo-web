@@ -22,6 +22,11 @@ public sealed class Settings
     public string PassSignalEdge { get; set; } = "rise";
     /// <summary>FK 語音編號（依顯示卡燒錄內容設定；沒設定就只顯示文字）例：{"welcome":1,"goodbye":2,"pay":3}</summary>
     public Dictionary<string, byte>? Voices { get; set; }
+    /// <summary>
+    /// 後台「即時影像」快照（ICE 相機）：預設關。ICE SDK 的抓拍函式 ICE_IPCSDK_Capture 參數要先對照廠商標頭檔 ice_ipcsdk.h 確認，
+    /// 確認後才在現場 settings.json 設 true（參數不符可能讓程式當掉）。模擬模式不受影響。
+    /// </summary>
+    public bool LiveSnapshot { get; set; }
 
     public static string DefaultDataDir() => OperatingSystem.IsWindows()
         ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ParkDodo", "Edge")

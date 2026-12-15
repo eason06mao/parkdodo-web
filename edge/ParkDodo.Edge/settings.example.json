@@ -7,5 +7,6 @@
   "duplicateSeconds": 10,
   "exitWaitMinutes": 5,
   "passSignalEdge": "rise",
-  "voices": null
+  "voices": null,
+  "liveSnapshot": false
 }

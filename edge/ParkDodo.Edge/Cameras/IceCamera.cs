@@ -26,8 +26,12 @@ public sealed class IceCamera : ILaneCamera
         Gbk = Encoding.GetEncoding("GBK");
     }
 
-    public IceCamera(string name, string ip)
+    private readonly bool _liveSnapshot;
+    private bool _captureWarned;
+
+    public IceCamera(string name, string ip, bool liveSnapshot = false)
     {
+        _liveSnapshot = liveSnapshot;
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("ICE SDK 只支援 Windows。開發測試請用模擬模式（simulate: true）。");
         Name = name; _ip = ip;
         _onPlate = HandlePlate; _onIo = HandleIo; _onDevice = HandleDevice;
@@ -58,6 +62,24 @@ public sealed class IceCamera : ILaneCamera
         var ok = relayIndex < 0 ? IceSdk.ICE_IPCSDK_OpenGate(_h) == 1 : IceSdk.ICE_IPCSDK_ControlAlarmOut(_h, (uint)relayIndex) == 1;
         if (!ok) Log.Warn($"相機 {Name} 開閘指令失敗");
         return ok;
+    }
+
+    /// <summary>即時影像快照：settings.json 的 liveSnapshot 打開、而且 SDK 有抓拍函式才會拍</summary>
+    public unsafe byte[]? Snapshot()
+    {
+        if (!_liveSnapshot || _h == IntPtr.Zero || !_online) return null;
+        var cap = IceSdk.Capture;
+        if (cap is null)
+        {
+            if (!_captureWarned) { _captureWarned = true; Log.Warn($"相機 {Name}：SDK 沒有抓拍函式，後台即時影像無法顯示"); }
+            return null;
+        }
+        var buf = new byte[2 * 1024 * 1024];
+        uint len = 0;
+        uint ok;
+        fixed (byte* p = buf) ok = cap(_h, p, (uint)buf.Length, &len);
+        if (ok != 1 || len < 100 || len > buf.Length) return null;
+        return buf.AsSpan(0, (int)len).ToArray();
     }
 
     public unsafe bool SendRs485(byte[] data)

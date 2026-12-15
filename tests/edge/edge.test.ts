@@ -8,6 +8,7 @@ import {
   authenticate, commandResult, createPairingCode, getConfig, heartbeat, ingestEvents, pairEdge, requestGateCommand, takeCommands,
   type EdgeEvent, type Gateway,
 } from "../../src/lib/edge/service";
+import { liveLaneCodes, saveSnapshot, watchLane } from "../../src/lib/edge/live";
 
 const url = process.env.DATABASE_URL;
 const SITE = "00000000-0000-4000-8000-000000000201";
@@ -214,4 +215,25 @@ t("月租：啟用日前、未付款不算月租；同一合約第二台車以�
   const wl = cfg.monthlyWhitelist.map((m) => m.plate);
   assert.ok(wl.includes(p1.replace("-", "")) && !wl.includes(p3.replace("-", "")));
   await assert.rejects(c.query("UPDATE monthly_contracts SET payment_status = 'unpaid' WHERE contract_no LIKE 'T-%' AND status = 'active'"), /monthly_paid_before_active/);
+});
+
+t("即時影像快照：沒人看不收；有人看時工控機會收到車道代碼、上傳後後台讀得到最新一張", async (c) => {
+  const { gw } = await paired(c);
+  const lane = (await c.query("SELECT id FROM lanes WHERE site_id = $1 AND code = 'IN-1'", [SITE])).rows[0].id as string;
+  await c.query("UPDATE lanes SET live_view_until = NULL WHERE site_id = $1", [SITE]);
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(200, 1)]);
+  assert.deepEqual(await liveLaneCodes(c, gw), []);
+  assert.equal(await saveSnapshot(c, gw, "IN-1", jpg, new Date()), "not_watching");
+  assert.equal(await watchLane(lane, c), null, "後台第一次讀：還沒有畫面");
+  assert.deepEqual(await liveLaneCodes(c, gw), ["IN-1"]);
+  assert.equal(await saveSnapshot(c, gw, "NOPE", jpg, new Date()), "not_found");
+  assert.equal(await saveSnapshot(c, gw, "IN-1", jpg, new Date()), "ok");
+  const got = await watchLane(lane, c);
+  assert.ok(got && got.jpeg.equals(jpg));
+  // 覆蓋寫入，只留一張
+  await saveSnapshot(c, gw, "IN-1", Buffer.concat([jpg, Buffer.from([9])]), new Date());
+  assert.equal((await c.query("SELECT count(*)::int n FROM lane_snapshots WHERE lane_id = $1", [lane])).rows[0].n, 1);
+  // 過了 20 秒沒人看：工控機不再收到
+  await c.query("UPDATE lanes SET live_view_until = now() - interval '1 minute' WHERE id = $1", [lane]);
+  assert.deepEqual(await liveLaneCodes(c, gw), []);
 });

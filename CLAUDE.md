@@ -121,6 +121,8 @@ PAYUNI_METHODS=Credit,ApplePay,GooglePay,SamsungPay,LinePay,JKoPay、ALERTS=on�
 - 正式站建置腳本：後台密碼太短時直接結束，應改成重新輸入（小修）。
 - **後台個人帳號＋兩步驟驗證（第一階段，PR 待合併）**：登入、驗證碼、第一個管理員建立頁 /setup-admin；啟用步驟見 `docs/admin-accounts.md`
   （`PROD_AUTH_SECRETS`、`PROD_AUTH_ACCOUNTS`）。第二階段：「帳號權限」頁新增員工、停用、重設驗證。
+- **後台即時影像（近即時快照，PR 待合併）**：即時監控頁開著時每 2 秒一張；工控機要更新新版程式。ICE 相機抓拍函式參數待對照廠商 `ice_ipcsdk.h`，
+  確認前 settings.json 的 `liveSnapshot` 維持 false（參數不符可能讓工控機程式當掉）；模擬模式已實測。
 - 後台仍是示範資料的頁面：營運總覽、營收戰情板、例外處理、月租管理、帳號權限、場站與設備。
 - 遠端開閘（後台「即時監控」與手機版 /m/gate）已接真實車道與工控機（PR #34）；尚無兩步驟驗證，
   正式站共用帳密時稽核一律記為 service@parkdodo.tw。

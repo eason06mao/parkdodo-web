@@ -6,6 +6,7 @@ import { getLanes, getSiteRecords } from "@/lib/data";
 import { dbConfigured } from "@/lib/db";
 import { formatDateTime, formatTime } from "@/lib/format";
 import { listLiveLanes, type LiveLane } from "@/lib/lanesDb";
+import { LiveSnapshot } from "./LiveSnapshot";
 
 export const metadata: Metadata = { title: "即時監控" };
 export const dynamic = "force-dynamic";
@@ -71,7 +72,7 @@ function LiveMonitor({ lanes }: { lanes: LiveLane[] }) {
       <header className="pd-page-head">
         <div style={{ display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap" }}>
           <h1 className="pd-page-title" style={{ color: "#fff" }}>即時監控</h1>
-          <span className="pd-label"><span className="pd-mono">{lanes.length}</span> 個車道・重新整理頁面即更新</span>
+          <span className="pd-label"><span className="pd-mono">{lanes.length}</span> 個車道・即時影像每 2 秒更新・其他資訊重新整理頁面更新</span>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <Chip tone="ok" dot>在線 {lanes.length - down}</Chip>
@@ -91,6 +92,7 @@ function LiveMonitor({ lanes }: { lanes: LiveLane[] }) {
                 </div>
                 <Chip tone={st.tone} dot>{st.text}</Chip>
               </div>
+              <LiveSnapshot laneId={l.id} laneName={`${l.siteName}・${l.name}`} online={l.online} />
               <dl style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, margin: 0 }}>
                 <div><dt className="pd-label">最近車牌</dt><dd className="pd-plate" style={{ margin: "4px 0 0", fontSize: 18, color: "#fff" }}>{l.lastPlate ?? "—"}</dd></div>
                 <div><dt className="pd-label">辨識時間</dt><dd className="pd-mono" style={{ margin: "6px 0 0" }}>{l.lastAt ? formatTime(l.lastAt) : "—"}</dd></div>

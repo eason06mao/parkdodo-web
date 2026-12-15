@@ -36,6 +36,21 @@ internal static unsafe class IceSdk
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern uint ICE_IPCSDK_ControlAlarmOut(IntPtr h, uint index);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern uint ICE_IPCSDK_TransSerialPort(IntPtr h, byte* data, uint len);
 
+    // 抓拍（即時影像快照）：用動態查詢，DLL 沒有這個函式時不會讓程式無法啟動。
+    // 預期宣告（待對照 ice_ipcsdk.h 確認）：ICE_U32 ICE_IPCSDK_Capture(ICE_HANDLE h, ICE_CHAR* pcPicData, ICE_U32 u32PicSize, ICE_U32* pu32PicLen)；成功回 1
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate uint CaptureFn(IntPtr h, byte* buf, uint size, uint* len);
+    private static readonly Lazy<CaptureFn?> CaptureLazy = new(() =>
+    {
+        try
+        {
+            var lib = NativeLibrary.Load(Dll, typeof(IceSdk).Assembly, null);
+            return NativeLibrary.TryGetExport(lib, "ICE_IPCSDK_Capture", out var f) ? Marshal.GetDelegateForFunctionPointer<CaptureFn>(f) : null;
+        }
+        catch { return null; }
+    });
+    public static CaptureFn? Capture => CaptureLazy.Value;
+
     // T_LprResult（ice_vdc_result.h，預設對齊）只讀需要的欄位：
     //   plateInfo.plateNum[128] @0、plateColor[32] @128、flasePlate(int) @160、confidence(float) @164
     //   capTime(T_TimeInfo：年月日時分秒 6 個 int) @1180

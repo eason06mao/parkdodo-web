@@ -143,7 +143,7 @@ public sealed class EdgeAgent : IAsyncDisposable
             var cam = lane.Devices.FirstOrDefault(d => d.Type == "lpr_camera");
             if (cam is null) { Log.Warn($"車道 {lane.Code} 沒有登錄車牌辨識攝影機，略過"); continue; }
             var fk = lane.Devices.FirstOrDefault(d => d.Type == "led_voice_card");
-            ILaneCamera camera = _s.Simulate ? new SimCamera($"{lane.Code} 模擬相機") : new IceCamera(lane.Code, cam.Ip ?? throw new InvalidOperationException($"車道 {lane.Code} 相機沒有 IP"));
+            ILaneCamera camera = _s.Simulate ? new SimCamera($"{lane.Code} 模擬相機") : new IceCamera(lane.Code, cam.Ip ?? throw new InvalidOperationException($"車道 {lane.Code} 相機沒有 IP"), _s.LiveSnapshot);
             var display = fk is null ? null : new FkDisplay(camera, (byte)(fk.Rs485Address ?? 100), _s.Voices);
             var lc = new LaneController(ctx, lane, camera, display, cam.Id, cam.ConnInt("gate_relay", 0), cam.ConnInt("pass_io_input", 1));
             try { lc.Start(); } catch (Exception e) { Log.Error($"車道 {lane.Code} 相機啟動失敗（會繼續重試連線）", e); }
@@ -237,8 +237,38 @@ public sealed class EdgeAgent : IAsyncDisposable
                 else { ok = lane.RemoteOpen(c); detail = ok ? "相機繼電器已觸發" : "開閘失敗"; }
                 await _cloud.CommandResult(c.Id, ok, detail, _stop.Token);
             }
+            if (r.LiveLanes is { Count: > 0 }) SendLiveSnapshots(r.LiveLanes);
         }
         catch (Exception e) { CloudFail(e, "取遠端指令"); }
+    }
+
+    // 後台有人在看即時影像的車道：拍一張上傳（每 2 秒隨取指令一次）。同一車道上一張還沒傳完就跳過，不會塞車；
+    // 失敗只記一次警告，不影響開閘、辨識等主要流程。
+    private readonly HashSet<string> _liveBusy = new();
+    private readonly HashSet<string> _liveWarned = new();
+    private void SendLiveSnapshots(IEnumerable<string> laneCodes)
+    {
+        foreach (var code in laneCodes.Distinct().Take(8))
+        {
+            if (!_lanes.TryGetValue(code, out var lane)) continue;
+            lock (_liveBusy) { if (!_liveBusy.Add(code)) continue; }
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var jpeg = lane.Camera.Snapshot();
+                    if (jpeg is null) return;
+                    await _cloud!.UploadLive(code, jpeg, DateTimeOffset.Now, _stop.Token);
+                    lock (_liveWarned) _liveWarned.Remove(code);
+                }
+                catch (Exception e)
+                {
+                    bool first; lock (_liveWarned) first = _liveWarned.Add(code);
+                    if (first) Log.Warn($"車道 {code} 即時影像上傳失敗：{e.Message}");
+                }
+                finally { lock (_liveBusy) _liveBusy.Remove(code); }
+            });
+        }
     }
 
     private async Task UploadImages()

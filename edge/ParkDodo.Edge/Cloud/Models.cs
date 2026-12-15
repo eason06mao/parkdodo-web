@@ -87,7 +87,8 @@ public sealed class EventResult
 public sealed record EventsResponse(List<EventResult> Results);
 public sealed record ExitCheckResponse(string? SessionId, long? Amount, Decision? Decision);
 public sealed record GateCommand(string Id, string Command, string LaneCode, string? Plate, string? SessionId, DateTimeOffset ExpiresAt, string Reason);
-public sealed record CommandsResponse(List<GateCommand> Commands, string ServerTime);
+/// <summary>LiveLanes：後台有人在看即時影像的車道代碼（舊版雲端沒有這個欄位＝null）</summary>
+public sealed record CommandsResponse(List<GateCommand> Commands, string ServerTime, List<string>? LiveLanes = null);
 
 public static class Json
 {
