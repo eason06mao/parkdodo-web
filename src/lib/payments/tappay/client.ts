@@ -142,9 +142,20 @@ export async function queryByOrderNo(cfg: TappayConfig, orderNo: string, now = D
   const run = async (filters: Record<string, unknown>) => {
     const d = await call(cfg, "transaction/query", { records_per_page: 50, page: 0, filters: { ...filters, time } });
     const status = Number(d.status);
-    if (status === 2) return { status: 0, msg: "End of list", records: [] as TradeRecord[] };
+    if (status === 2) {
+      console.warn("[tappay query]", JSON.stringify({ orderNo, by: Object.keys(filters).join(","), status, msg: d.msg, keys: Object.keys(d).sort() }));
+      return { status: 0, msg: "End of list", records: [] as TradeRecord[] };
+    }
     const list = Array.isArray(d.trade_records) ? (d.trade_records as TradeRecord[]) : [];
-    return { status, msg: String(d.msg ?? ""), records: list.filter((r) => r.order_number === orderNo) };
+    const mine = list.filter((r) => r.order_number === orderNo);
+    if (mine.length === 0) {
+      // 查不到時記一行（不含卡號、金鑰）：用來判斷是 TapPay 沒回、欄位名稱不同，還是編號對不上
+      console.warn("[tappay query]", JSON.stringify({
+        orderNo, by: Object.keys(filters).join(","), status, msg: d.msg, keys: Object.keys(d).sort(),
+        total: list.length, sample: list.slice(0, 3).map((r) => ({ order_number: r.order_number, rec_trade_id: r.rec_trade_id, record_status: r.record_status })),
+      }));
+    }
+    return { status, msg: String(d.msg ?? ""), records: mine };
   };
   if (recTradeId) {
     const r = await run({ rec_trade_id: recTradeId });
