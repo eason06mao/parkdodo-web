@@ -64,7 +64,13 @@ public sealed class LaneController : IDisposable
         if (!LooksLikePlate(plate) || r.FalsePlate) { Log.Info($"車道 {Code} 無效車牌「{r.Plate}」，忽略"); return; }
         lock (_lock)
         {
-            if (_lastRead is { } last && last.Plate == plate && (r.At - last.At).TotalSeconds < _ctx.Settings.DuplicateSeconds) return;
+            // 車停在相機前，ICE 相機約每 20 秒重報一次同一車牌（12/15 南屯相機日誌）：
+            // 用「滑動」視窗，只要同一車牌持續被報，就一直算同一次；視窗至少 30 秒（舊 settings.json 可能寫 10）
+            if (_lastRead is { } last && last.Plate == plate && (r.At - last.At).TotalSeconds < Math.Max(_ctx.Settings.DuplicateSeconds, 30))
+            {
+                _lastRead = (plate, r.At);
+                return;
+            }
             if (_waiting is { } w && w.Plate == plate) return;   // 同一台車還在出口等付款
             _lastRead = (plate, r.At);
         }
@@ -98,7 +104,8 @@ public sealed class LaneController : IDisposable
     {
         // 入場不等雲端：立刻開閘，紀錄由背景補上傳
         Open(plate, null, "entry");
-        _ctx.State.Entered(plate, r.At, null);
+        // 已在場內（例如入口前停太久被重複辨識）：不要把入場時間改晚，斷網計費才不會少收
+        if (_ctx.State.Inside(plate) is null) _ctx.State.Entered(plate, r.At, null);
         Show(Texts("entry_car", plate), voice: "welcome");
         _ctx.FlushNow();
     }
