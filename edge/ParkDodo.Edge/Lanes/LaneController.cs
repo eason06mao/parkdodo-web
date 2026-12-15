@@ -25,6 +25,9 @@ public sealed class LaneController : IDisposable
     private Waiting? _waiting;
     private (string Plate, string? SessionId, DateTimeOffset At)? _lastOpened;
     private DateTimeOffset _lastPass = DateTimeOffset.MinValue;
+    // 入口平常顯示（空位）：車來的訊息顯示完之後再送回來
+    private DateTimeOffset _busyUntil = DateTimeOffset.MinValue, _idleAt = DateTimeOffset.MinValue;
+    private string? _idleShown;
 
     private sealed record Waiting(string Plate, string? SessionId, DateTimeOffset Since, string Reason, long? Amount);
 
@@ -66,21 +69,37 @@ public sealed class LaneController : IDisposable
             _lastRead = (plate, r.At);
         }
         Log.Info($"車道 {Code} 辨識 {plate}（信心 {r.Confidence:P0}）");
-        if (!Active) { _display?.Show("車道暫停使用", "請洽服務人員", color: 1); return; }
+        if (!Active) { Show(new[] { "暫停使用", "請洽客服", "" }, color: 1); return; }
 
-        var ev = NewEvent("plate_read", r.At, plate, r.Confidence);
+        // 入口滿位：臨停車不開閘（月租車、已在場內的車照常進場）
+        var full = !IsExit && IsFullFor(plate);
+        var ev = NewEvent("plate_read", r.At, plate, r.Confidence, payload: full ? new() { ["refused"] = "full" } : null);
         _ctx.Outbox.Add(ev, r.PlateJpeg, r.FullJpeg);   // 先存本機，斷電也不會遺失
 
+        if (full)
+        {
+            Log.Info($"車道 {Code} 臨停車位已滿，{plate} 不開閘");
+            Show(Texts("entry_full", plate), color: 1, voice: "full");
+            _ctx.FlushNow();
+            return;
+        }
         if (!IsExit) { Entry(plate, r, ev); return; }
         Exit(plate, r, ev);
+    }
+
+    private bool IsFullFor(string plate)
+    {
+        if (_ctx.State.Display is not { FullBlocksEntry: true }) return false;
+        if (_ctx.State.IsMonthly(plate) || _ctx.State.Inside(plate) is not null) return false;
+        return _ctx.State.FreeSpaces(DateTime.Now) is <= 0;
     }
 
     private void Entry(string plate, PlateRead r, EdgeEvent ev)
     {
         // 入場不等雲端：立刻開閘，紀錄由背景補上傳
         Open(plate, null, "entry");
-        _display?.Show("歡迎光臨", Pretty(plate), voice: "welcome");
         _ctx.State.Entered(plate, r.At, null);
+        Show(Texts("entry_car", plate), voice: "welcome");
         _ctx.FlushNow();
     }
 
@@ -88,7 +107,7 @@ public sealed class LaneController : IDisposable
     {
         if (r.Confidence < _ctx.Settings.MinConfidence)
         {
-            _display?.Show("辨識中 請稍候", "請將車輛停妥", color: 3);
+            Show(new[] { "辨識中", "請稍候", "" }, color: 3);
             Log.Info($"車道 {Code} 信心值過低，等待重新辨識");
             return;
         }
@@ -136,36 +155,31 @@ public sealed class LaneController : IDisposable
             case "open":
                 lock (_lock) _waiting = null;
                 Open(plate, sessionId, d.Reason);
-                _display?.Show(d.Reason == "monthly" ? "月租車 一路順風" : "一路順風", Pretty(plate), voice: "goodbye");
+                Show(Texts("exit_paid", plate), voice: "goodbye");
                 break;
             case "pay" when offline && _ctx.Settings.OfflineUnpaidExit == "open":
                 Open(plate, sessionId, "offline_unpaid", new() { ["offlineUnpaidAmount"] = d.Amount });
-                _display?.Show("一路順風", Pretty(plate), voice: "goodbye");
+                Show(Texts("exit_paid", plate), voice: "goodbye");
                 Log.Warn($"車道 {Code} 斷網放行未付款車輛 {plate}（NT${d.Amount}），已記錄待補收");
                 break;
             case "pay":
                 lock (_lock) _waiting = new Waiting(plate, sessionId, DateTimeOffset.Now, d.Reason, d.Amount);
-                if (offline)
-                {
-                    _display?.Show($"應繳 NT${d.Amount}", "網路異常 請按對講", color: 1);
-                }
-                else
-                {
-                    _display?.Show($"請繳費 NT${d.Amount}", d.Reason == "overstay" ? "逾時離場需補繳" : "請掃碼付款", color: 3, voice: "pay");
-                    if (_ctx.State.PayUrlBase is { } url) _display?.ShowQr($"{url}&plate={plate}", "掃碼繳費");
-                }
+                // 顯示板不顯示 QR Code（現場用柱子上的固定 QR Code 付款）
+                if (offline) Show(new[] { "網路異常", $"{d.Amount} 元", "請按對講" }, seconds: 60, color: 1);
+                else Show(Texts("exit_unpaid", plate, d.Amount), seconds: 60, color: 3, voice: "pay");
                 break;
             default: // hold
                 lock (_lock) _waiting = new Waiting(plate, sessionId, DateTimeOffset.Now, d.Reason, null);
-                _display?.Show(d.Reason == "no_entry_record" ? "查無入場紀錄" : "請稍候", "請按對講鈕", color: 1);
+                Show(d.Reason == "no_entry_record" ? Texts("exit_no_record", plate) : new[] { "請稍候", "請按對講", "" }, seconds: 30, color: 1);
                 Log.Info($"車道 {Code} 暫不放行 {plate}：{d.Reason}");
                 break;
         }
     }
 
-    /// <summary>每 2 秒：出口等待付款中的車，問雲端付好了沒</summary>
+    /// <summary>每 2 秒：入口更新平常顯示（空位）；出口等待付款中的車，問雲端付好了沒</summary>
     public void Tick()
     {
+        if (!IsExit) { RefreshIdle(); return; }
         Waiting? w;
         lock (_lock) w = _waiting;
         if (w is null) return;
@@ -173,6 +187,7 @@ public sealed class LaneController : IDisposable
         {
             lock (_lock) _waiting = null;
             _display?.Clear();
+            lock (_lock) _busyUntil = DateTimeOffset.MinValue;
             Log.Info($"車道 {Code} {w.Plate} 等待逾時，停止確認付款");
             return;
         }
@@ -210,7 +225,7 @@ public sealed class LaneController : IDisposable
         string plate; string? sid;
         lock (_lock) { plate = c.Plate ?? _waiting?.Plate ?? ""; sid = c.SessionId ?? _waiting?.SessionId; _waiting = null; }
         Open(plate, sid, "remote", null, c.Id);
-        _display?.Show("已遠端開閘", "請通行", color: 2);
+        Show(new[] { "遠端開閘", "請通行", "" });
         return true;
     }
 
@@ -235,6 +250,39 @@ public sealed class LaneController : IDisposable
         if (IsExit && !string.IsNullOrEmpty(plate)) _ctx.State.Exited(plate);
         _ctx.FlushNow();
         Log.Info($"車道 {Code} 車輛通過{(plate is null ? "" : $"：{plate}")}");
+    }
+
+    // ------------------------------------------------------------------ 顯示板
+
+    private string[] Texts(string scene, string plate, long? amount = null) =>
+        DisplayTexts.Render(_ctx.State.Display?.Texts, scene, Pretty(plate), amount, _ctx.State.FreeSpaces(DateTime.Now));
+
+    /// <summary>車來、付款等訊息：顯示 seconds 秒，之後入口回到平常顯示</summary>
+    private void Show(string[] lines, byte seconds = 15, byte color = 2, string? voice = null)
+    {
+        if (_display is null) return;
+        _display.Lines(lines, seconds, color, voice);
+        lock (_lock) { _busyUntil = DateTimeOffset.Now.AddSeconds(seconds + 1); _idleShown = null; }
+    }
+
+    /// <summary>入口平常顯示「空位 N」：數字變了才送；每 5 分鐘補送一次（顯示板重開機也會恢復）</summary>
+    private void RefreshIdle()
+    {
+        if (_display is null || !Active) return;
+        var free = _ctx.State.FreeSpaces(DateTime.Now);
+        if (free is null) return;   // 雲端還沒有顯示板設定
+        var now = DateTimeOffset.Now;
+        // 沒空位時平常顯示改成「車位已滿」
+        var lines = DisplayTexts.Render(_ctx.State.Display?.Texts, free > 0 ? "entry_idle" : "entry_full", free: free);
+        var sig = string.Join("|", lines);
+        lock (_lock)
+        {
+            if (now < _busyUntil) return;
+            if (sig == _idleShown && now - _idleAt < TimeSpan.FromMinutes(5)) return;
+            _idleShown = sig; _idleAt = now;
+        }
+        if (lines.All(string.IsNullOrWhiteSpace)) return;
+        _display.Lines(lines, seconds: 0, color: free > 0 ? (byte)2 : (byte)1);
     }
 
     // ------------------------------------------------------------------ 工具

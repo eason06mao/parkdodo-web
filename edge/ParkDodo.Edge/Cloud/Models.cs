@@ -23,6 +23,19 @@ public sealed class EdgeConfig
     public List<MonthlyPlate> MonthlyWhitelist { get; set; } = new();
     public List<OpenSession> OpenSessions { get; set; } = new();
     public string? PayUrlBase { get; set; }
+    /// <summary>顯示板文字與剩餘車位設定（舊版雲端沒有＝null，用預設文字、不擋滿位）</summary>
+    public DisplayConfig? Display { get; set; }
+}
+
+public sealed class DisplayConfig
+{
+    public int TotalSpaces { get; set; }
+    public int MonthlyReserve { get; set; }
+    public string ReserveFrom { get; set; } = "17:30";
+    public string ReserveUntil { get; set; } = "08:00";
+    public bool FullBlocksEntry { get; set; }
+    /// <summary>{"entry_idle":["空位 {剩餘}","",""], ...}：第 2–4 行</summary>
+    public Dictionary<string, string[]>? Texts { get; set; }
 }
 
 public sealed class LaneConfig
