@@ -118,7 +118,7 @@ export default function HomePage() {
           <li><b>線上付款</b><span>付款完成後 {RATE.graceMinutes} 分鐘內開到出口，車牌辨識後柵欄自動開啟。</span></li>
         </ol>
         <p style={{ margin: "18px 0 0", lineHeight: 1.8 }}>
-          <b>付款方式：</b>{methods.join("、")}。付款由統一金流 PAYUNi 處理，本公司不會取得或保存你的信用卡卡號。
+          <b>付款方式：</b>{methods.join("、")}。付款由{activeProvider().label}處理，本公司不會取得或保存你的信用卡卡號。
         </p>
         <p style={{ margin: "6px 0 0", lineHeight: 1.8 }}>
           <b>電子發票：</b>可存入會員載具、手機條碼載具、捐贈，或開立公司統編發票寄到 Email。

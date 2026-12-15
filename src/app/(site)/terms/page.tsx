@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { activeProvider } from "@/lib/payments/provider";
 import { COMPANY, RATE } from "@/lib/siteContent";
 
 export const metadata: Metadata = { title: "服務條款" };
+// 金流服務商依環境設定（PAYMENT_PROVIDER）顯示，所以每次讀取時產生
+export const dynamic = "force-dynamic";
 
 export default function TermsPage() {
   return (
@@ -20,7 +23,7 @@ export default function TermsPage() {
 
       <h2>二、付款與發票</h2>
       <ul>
-        <li>線上付款由統一金流 PAYUNi 處理。付款結果以金流服務商通知本公司的結果為準。</li>
+        <li>線上付款由{activeProvider().label}處理。付款結果以金流服務商通知本公司的結果為準。</li>
         <li>付款完成後依你選擇的方式開立電子發票。</li>
         <li>退款依<Link href="/refund">退款與申訴</Link>辦理。</li>
       </ul>

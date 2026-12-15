@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { activeProvider } from "@/lib/payments/provider";
 import { COMPANY } from "@/lib/siteContent";
 
 export const metadata: Metadata = { title: "隱私權政策" };
+// 金流服務商依環境設定（PAYMENT_PROVIDER）顯示，所以每次讀取時產生
+export const dynamic = "force-dynamic";
 
 export default function PrivacyPage() {
   return (
@@ -16,7 +19,7 @@ export default function PrivacyPage() {
       <h2>一、蒐集的資料</h2>
       <ul>
         <li>車輛資料：車牌號碼、進出場時間、出入口攝影機拍攝的車牌與車頭照片。</li>
-        <li>付款資料：付款金額、付款方式、交易編號。信用卡卡號由統一金流 PAYUNi 處理，本公司不會取得或保存。</li>
+        <li>付款資料：付款金額、付款方式、交易編號。信用卡卡號由{activeProvider().label}處理，本公司不會取得或保存。</li>
         <li>發票資料：手機條碼載具、捐贈碼、公司統一編號與抬頭、收件 Email。</li>
         <li>會員資料：你選擇加入會員時提供的手機號碼、Email，或 LINE、Google 帳號的名稱與識別碼，以及你登記的車牌。</li>
         <li>聯絡資料：你來信或登記月租時提供的姓名、電話、Email 與內容。</li>
@@ -30,7 +33,7 @@ export default function PrivacyPage() {
       <ul>
         <li>期間：車牌照片保存 90 天後自動刪除；交易與發票紀錄依稅法及商業會計法規定保存；會員資料保存至你申請刪除或停止服務為止。</li>
         <li>地區：資料存放於 Google Cloud 台灣機房（asia-east1）。</li>
-        <li>對象：本公司；為完成服務所需的受託廠商，包括金流服務商（統一金流 PAYUNi）、電子發票加值服務中心、雲端服務商；以及依法令要求的主管機關。</li>
+        <li>對象：本公司；為完成服務所需的受託廠商，包括金流服務商（{activeProvider().label}）、電子發票加值服務中心、雲端服務商；以及依法令要求的主管機關。</li>
         <li>方式：以電腦與網路處理，並採取存取控管、加密傳輸等保護措施。</li>
       </ul>
 
