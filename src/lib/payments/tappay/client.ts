@@ -138,23 +138,26 @@ export interface TradeRecord {
  * 查不到時 TapPay 回 status 2「End of list」：這不是錯誤，回傳 0 筆（狀態視為 0）。
  */
 export async function queryByOrderNo(cfg: TappayConfig, orderNo: string, now = Date.now(), recTradeId?: string | null): Promise<{ status: number; msg: string; records: TradeRecord[] }> {
-  const time = { start_time: now - 30 * 86_400_000, end_time: now + 600_000 };
+  // 時間範圍：最近 7 天到「現在」（毫秒）。結束時間不放未來時間：正式站實測帶未來時間時連交易編號都查不到。
+  const time = { start_time: now - 7 * 86_400_000, end_time: now };
   const run = async (filters: Record<string, unknown>) => {
-    const d = await call(cfg, "transaction/query", { records_per_page: 50, page: 0, filters: { ...filters, time } });
-    const status = Number(d.status);
-    if (status === 2) {
-      console.warn("[tappay query]", JSON.stringify({ orderNo, by: Object.keys(filters).join(","), status, msg: d.msg, keys: Object.keys(d).sort() }));
-      return { status: 0, msg: "End of list", records: [] as TradeRecord[] };
+    const by = Object.keys(filters).join(",");
+    let d: Record<string, unknown>;
+    try {
+      d = await call(cfg, "transaction/query", { records_per_page: 50, page: 0, filters: { ...filters, time } });
+    } catch (e) {
+      console.warn("[tappay query]", JSON.stringify({ orderNo, by, error: e instanceof Error ? e.message : String(e) }));
+      throw e;
     }
+    const status = Number(d.status);
     const list = Array.isArray(d.trade_records) ? (d.trade_records as TradeRecord[]) : [];
     const mine = list.filter((r) => r.order_number === orderNo);
-    if (mine.length === 0) {
-      // 查不到時記一行（不含卡號、金鑰）：用來判斷是 TapPay 沒回、欄位名稱不同，還是編號對不上
-      console.warn("[tappay query]", JSON.stringify({
-        orderNo, by: Object.keys(filters).join(","), status, msg: d.msg, keys: Object.keys(d).sort(),
-        total: list.length, sample: list.slice(0, 3).map((r) => ({ order_number: r.order_number, rec_trade_id: r.rec_trade_id, record_status: r.record_status })),
-      }));
-    }
+    // 每次查詢記一行（不含卡號、金鑰），方便對帳與排查
+    console.info("[tappay query]", JSON.stringify({
+      orderNo, by, status, msg: d.msg, total: list.length, matched: mine.length,
+      sample: list.slice(0, 3).map((r) => ({ order_number: r.order_number, rec_trade_id: r.rec_trade_id, record_status: r.record_status })),
+    }));
+    if (status === 2) return { status: 0, msg: "End of list", records: [] as TradeRecord[] };   // 查不到：不是錯誤
     return { status, msg: String(d.msg ?? ""), records: mine };
   };
   if (recTradeId) {
