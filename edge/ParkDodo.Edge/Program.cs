@@ -7,6 +7,8 @@ using ParkDodo.Edge.Util;
 //   ParkDodo.Edge.exe pair <配對碼> [--url https://雲端網址]   第一次安裝：用後台產生的 8 位數配對碼取得裝置金鑰
 //   ParkDodo.Edge.exe run                                       執行（安裝成開機自動執行後由系統啟動）
 //   ParkDodo.Edge.exe status                                    顯示設定、配對狀態、待上傳筆數
+//   ParkDodo.Edge.exe display <相機IP> <行 1-4> <文字> [秒數] [顏色 1-7] [--addr 100]   測試 LED 顯示板（只送顯示文字）
+//   ParkDodo.Edge.exe display-clear <相機IP> [--addr 100]                                取消臨時顯示，恢復顯示板原本畫面
 public static partial class Program
 {
     public static string Version => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
@@ -24,8 +26,9 @@ public static partial class Program
                 case "pair": return await Pair(s, args);
                 case "run": return await Run(s);
                 case "status": return Status(s);
+                case "display": case "display-clear": return await DisplayTest(cmd, args);
                 default:
-                    Console.WriteLine("用法：ParkDodo.Edge pair <配對碼> [--url 雲端網址] | run | status");
+                    Console.WriteLine("用法：ParkDodo.Edge pair <配對碼> [--url 雲端網址] | run | status | display <相機IP> <行> <文字> [秒數] [顏色] | display-clear <相機IP>");
                     return 2;
             }
         }
@@ -35,6 +38,41 @@ public static partial class Program
             return 1;
         }
         finally { Log.Drain(); }
+    }
+
+    /// <summary>
+    /// LED 顯示板測試：經相機 RS-485 送一次「臨時顯示」或「取消臨時顯示」。只送顯示指令，不送任何參數設定指令（不會改到顯示卡設定）。
+    /// 會另外連一次相機；正式運作（simulate=false）時建議先停止開機自動執行的服務再測。
+    /// </summary>
+    private static async Task<int> DisplayTest(string cmd, string[] args)
+    {
+        var rest = args.Skip(1).ToList();
+        byte addr = 100;
+        var ai = rest.IndexOf("--addr");
+        if (ai >= 0) { if (ai + 1 >= rest.Count || !byte.TryParse(rest[ai + 1], out addr)) { Console.WriteLine("--addr 要接 0–255 的數字"); return 2; } rest.RemoveRange(ai, 2); }
+        var ip = rest.ElementAtOrDefault(0) ?? "";
+        if (!System.Net.IPAddress.TryParse(ip, out _)) { Console.WriteLine("請輸入相機 IP，例如 display 192.168.57.100 2 歡迎光臨"); return 2; }
+        byte[] packet;
+        var fk = new ParkDodo.Edge.FkProtocol.FkPacketBuilder(addr);
+        if (cmd == "display-clear") packet = fk.CancelTemp();
+        else
+        {
+            if (!byte.TryParse(rest.ElementAtOrDefault(1), out var line) || line is < 1 or > 4) { Console.WriteLine("行數要是 1–4"); return 2; }
+            var text = rest.ElementAtOrDefault(2) ?? "";
+            if (text.Length is 0 or > 32) { Console.WriteLine("文字要 1–32 個字"); return 2; }
+            var seconds = byte.TryParse(rest.ElementAtOrDefault(3), out var sec) ? sec : (byte)15;
+            var color = byte.TryParse(rest.ElementAtOrDefault(4), out var col) && col is >= 1 and <= 7 ? col : (byte)2;
+            packet = fk.TempText(line, text, seconds, color);
+            Console.WriteLine($"送到 {ip}（顯示卡地址 {addr}）：第 {line} 行「{text}」，{seconds} 秒，顏色 {color}（1 紅 2 綠 3 黃 4 藍 5 紫 6 青 7 白）");
+        }
+        using var cam = new ParkDodo.Edge.Cameras.IceCamera("顯示測試", ip);
+        cam.Start();
+        for (var i = 0; i < 20 && !cam.Online; i++) await Task.Delay(250);
+        if (!cam.Online) { Console.WriteLine($"連不到相機 {ip}，請確認 IP 與網路線"); return 4; }
+        var ok = cam.SendRs485(packet);
+        await Task.Delay(500);
+        Console.WriteLine(ok ? "✅ 已送出，請看顯示板" : "❌ 送出失敗（相機回報失敗）");
+        return ok ? 0 : 5;
     }
 
     private static async Task<int> Pair(Settings s, string[] args)
