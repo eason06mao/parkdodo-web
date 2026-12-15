@@ -59,6 +59,17 @@ public sealed class CloudClient : IDisposable
         await EnsureOk(r, cts.Token);
     }
 
+    /// <summary>上傳即時影像快照（只留最新一張；沒人在看時雲端會忽略）</summary>
+    public async Task UploadLive(string laneCode, byte[] jpeg, DateTimeOffset at, CancellationToken ct)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(8));
+        using var content = new ByteArrayContent(jpeg);
+        content.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        using var r = await _http.PostAsync($"live?laneCode={Uri.EscapeDataString(laneCode)}&at={Uri.EscapeDataString(at.ToString("o"))}", content, cts.Token);
+        await EnsureOk(r, cts.Token);
+    }
+
     private async Task<T> Send<T>(HttpMethod method, string path, object? body, TimeSpan timeout, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);

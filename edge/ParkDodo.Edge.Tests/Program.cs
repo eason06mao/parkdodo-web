@@ -83,6 +83,8 @@ Check("入場：顯示卡有送出歡迎文字", inCam.Rs485Sent.Count >= 2);
 inCam.InjectPlate("NEW-1234");
 Check("入場：10 秒內重複辨識只算一次", inCam.GateOpens == 1);
 Check("入場：本機記錄在場", st.Inside("NEW1234") is not null);
+foreach (var bogus in new[] { "Unlicensed", "无牌", "unknown", "ABCDEFG", "123" }) inCam.InjectPlate(bogus);
+Check("入場：相機回「Unlicensed／无牌／unknown」等非車牌時不開閘、不記錄", inCam.GateOpens == 1 && st.Inside("UNLICENSED") is null);
 
 outCam.InjectPlate("ABC-1234");
 Check("出口：斷網未付款預設不開閘", outCam.GateOpens == 0);
