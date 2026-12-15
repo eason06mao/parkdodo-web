@@ -49,10 +49,16 @@ public sealed class LaneController : IDisposable
 
     // ------------------------------------------------------------------ 車牌
 
+    // 相機沒看到車牌時（手動觸發、畫面沒車）會回「Unlicensed」「无牌」「unknown」等字：不能當成車牌建立進出紀錄。
+    // 台灣車牌一定有數字、長度 4–8（去掉 - 之後）。
+    private static readonly HashSet<string> NotPlates = new() { "UNLICENSED", "UNKNOWN", "NOPLATE", "UNDEFINE", "UNDEFINED", "NONE", "NULL" };
+    internal static bool LooksLikePlate(string normalized) =>
+        normalized.Length is >= 4 and <= 8 && normalized.Any(char.IsAsciiDigit) && !NotPlates.Contains(normalized);
+
     private void OnPlate(PlateRead r)
     {
         var plate = LocalState.Normalize(r.Plate);
-        if (plate.Length < 4 || r.FalsePlate) { Log.Info($"車道 {Code} 無效車牌「{r.Plate}」，忽略"); return; }
+        if (!LooksLikePlate(plate) || r.FalsePlate) { Log.Info($"車道 {Code} 無效車牌「{r.Plate}」，忽略"); return; }
         lock (_lock)
         {
             if (_lastRead is { } last && last.Plate == plate && (r.At - last.At).TotalSeconds < _ctx.Settings.DuplicateSeconds) return;
