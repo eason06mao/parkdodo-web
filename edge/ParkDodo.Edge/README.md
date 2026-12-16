@@ -35,6 +35,14 @@ ICE 相機 ──繼電器 IO1──▶ 柵欄機（開閘）
 
 `settings.json` 設 `"simulate": true`，執行 `run` 後用瀏覽器開 http://localhost:8787 ，輸入車牌模擬入場、出場、雷達通過。
 
+## 後台即時影像（RTSP）
+1. 相機網頁 › 網路參數 › RTSP：先改密碼，再勾「Rtsp」按確認（兩台相機用同一組密碼）。
+2. 下載 FFmpeg：https://www.gyan.dev/ffmpeg/builds/ 的 `ffmpeg-release-essentials.zip`（FFmpeg 官網 ffmpeg.org 列出的 Windows 版），
+   解壓後只把 `bin\ffmpeg.exe` 放進 `D:\Parkdodo\Edge`。
+3. 輸入密碼（畫面只顯示 *，加密存在本機，只有這台電腦解得開）：`.\ParkDodo.Edge.exe rtsp-password`
+4. 測試：`.\ParkDodo.Edge.exe rtsp-test 192.168.56.100`（會自動試常見路徑，成功就寫進 settings.json，並存一張 rtsp-test-<IP>.jpg）
+5. 重新啟動 ParkDodo Edge。正式模式（simulate=false）時，後台「即時監控」開著才會取畫面，關掉 30 秒後自動停止。
+
 ## 斷網時
 
 - 入場照常開閘；紀錄存在本機，網路恢復後自動補傳（不會重複）

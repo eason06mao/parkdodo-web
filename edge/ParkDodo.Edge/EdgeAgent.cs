@@ -143,7 +143,8 @@ public sealed class EdgeAgent : IAsyncDisposable
             var cam = lane.Devices.FirstOrDefault(d => d.Type == "lpr_camera");
             if (cam is null) { Log.Warn($"車道 {lane.Code} 沒有登錄車牌辨識攝影機，略過"); continue; }
             var fk = lane.Devices.FirstOrDefault(d => d.Type == "led_voice_card");
-            ILaneCamera camera = _s.Simulate ? new SimCamera($"{lane.Code} 模擬相機") : new IceCamera(lane.Code, cam.Ip ?? throw new InvalidOperationException($"車道 {lane.Code} 相機沒有 IP"), _s.LiveSnapshot);
+            ILaneCamera camera = _s.Simulate ? new SimCamera($"{lane.Code} 模擬相機") : new IceCamera(lane.Code, cam.Ip ?? throw new InvalidOperationException($"車道 {lane.Code} 相機沒有 IP"), _s.EffectiveLiveSource == "sdk");
+            if (cam.Ip is { } camIp) _laneCameraIp[lane.Code] = camIp;
             var display = fk is null ? null : new FkDisplay(camera, (byte)(fk.Rs485Address ?? 100), _s.Voices);
             var lc = new LaneController(ctx, lane, camera, display, cam.Id, cam.ConnInt("gate_relay", 0), cam.ConnInt("pass_io_input", 1));
             try { lc.Start(); } catch (Exception e) { Log.Error($"車道 {lane.Code} 相機啟動失敗（會繼續重試連線）", e); }
@@ -244,6 +245,15 @@ public sealed class EdgeAgent : IAsyncDisposable
 
     // 後台有人在看即時影像的車道：拍一張上傳（每 2 秒隨取指令一次）。同一車道上一張還沒傳完就跳過，不會塞車；
     // 失敗只記一次警告，不影響開閘、辨識等主要流程。
+    private readonly Dictionary<string, string> _laneCameraIp = new();
+    private RtspLive? _rtsp;
+    private bool _rtspTried;
+    private byte[]? LiveFrame(string code, LaneController lane)
+    {
+        if (_s.Simulate || _s.EffectiveLiveSource != "rtsp") return lane.Camera.Snapshot();
+        if (!_rtspTried) { _rtspTried = true; _rtsp = RtspLive.FromSettings(_s); }
+        return _rtsp is not null && _laneCameraIp.TryGetValue(code, out var ip) ? _rtsp.Latest(ip) : null;
+    }
     private readonly HashSet<string> _liveBusy = new();
     private readonly HashSet<string> _liveWarned = new();
     private void SendLiveSnapshots(IEnumerable<string> laneCodes)
@@ -256,7 +266,7 @@ public sealed class EdgeAgent : IAsyncDisposable
             {
                 try
                 {
-                    var jpeg = lane.Camera.Snapshot();
+                    var jpeg = LiveFrame(code, lane);
                     if (jpeg is null) return;
                     await _cloud!.UploadLive(code, jpeg, DateTimeOffset.Now, _stop.Token);
                     lock (_liveWarned) _liveWarned.Remove(code);
@@ -323,6 +333,7 @@ public sealed class EdgeAgent : IAsyncDisposable
     {
         _stop.Cancel();
         _sim?.Dispose();
+        _rtsp?.Dispose();
         foreach (var l in _lanes.Values) l.Dispose();
         _cloud.Dispose();
         await Task.CompletedTask;

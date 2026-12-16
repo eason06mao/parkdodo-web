@@ -160,6 +160,27 @@ idleLane.Tick();
 Check("入口：數字沒變不重送", idleCam.Rs485Sent.Count == 1);
 Check("沒有顯示板設定（舊版雲端）時不顯示空位、不擋車", st.FreeSpaces(DateTime.Now) is null);
 
+// ---- 即時影像：FFmpeg 串流切 JPEG（用 ffmpeg 內建測試畫面代替 RTSP）
+{
+    var ms = new MemoryStream();
+    var j1 = new byte[] { 0xFF, 0xD8, 1, 2, 0xFF, 0x00, 3, 0xFF, 0xD9 };
+    var j2 = new byte[] { 0xFF, 0xD8, 9, 9, 0xFF, 0xD9 };
+    ms.Write(new byte[] { 7, 7 }); ms.Write(j1); ms.Write(j2); ms.Position = 0;
+    var mr = new MjpegReader(ms);
+    Check("MJPEG：切出第一張", mr.Next()!.SequenceEqual(j1));
+    Check("MJPEG：切出第二張、結尾回 null", mr.Next()!.SequenceEqual(j2) && mr.Next() is null);
+    Check("RTSP 錯誤訊息遮密碼", RtspLive.Mask("rtsp://admin:secret@1.2.3.4:554/x 401") == "rtsp://***@1.2.3.4:554/x 401");
+    Check("RTSP 網址：密碼特殊字元會編碼", RtspLive.Url(new Settings { RtspPath = "live" }, "192.168.56.100", "a@b:c") == "rtsp://admin:a%40b%3Ac@192.168.56.100:554/live");
+    if (RtspLive.ResolveFfmpeg(new Settings()) is { } ff && System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ff, "-version") { RedirectStandardOutput = true }) is { } chk && chk.WaitForExit(5000) && chk.ExitCode == 0)
+    {
+        using var live = new RtspLive(ff, _ => new[] { "-re", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=5" });
+        byte[]? frame = null;
+        for (var i = 0; i < 40 && frame is null; i++) { frame = live.Latest("10.0.0.1"); if (frame is null) Thread.Sleep(250); }
+        Check("即時影像：FFmpeg 取得 JPEG 畫面", frame is { Length: > 1000 } && frame[0] == 0xFF && frame[1] == 0xD8);
+    }
+    else Console.WriteLine("（略過：這台沒有 ffmpeg）");
+}
+
 Directory.Delete(dir, true);
 Console.WriteLine(failed == 0 ? $"ALL EDGE TESTS PASSED（{passed} 項）" : $"{failed} 項失敗，{passed} 項通過");
 return failed == 0 ? 0 : 1;
