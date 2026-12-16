@@ -9,6 +9,8 @@ using ParkDodo.Edge.Util;
 //   ParkDodo.Edge.exe status                                    顯示設定、配對狀態、待上傳筆數
 //   ParkDodo.Edge.exe display <相機IP> <行 1-4> <文字> [秒數] [顏色 1-7] [--addr 100]   測試 LED 顯示板（只送顯示文字）
 //   ParkDodo.Edge.exe display-clear <相機IP> [--addr 100]                                取消臨時顯示，恢復顯示板原本畫面
+//   ParkDodo.Edge.exe rtsp-password                     輸入相機 RTSP 密碼（畫面不顯示，加密存在本機）
+//   ParkDodo.Edge.exe rtsp-test <相機IP> [路徑]           測試 RTSP 能不能取到畫面；找到可用路徑會寫進 settings.json
 public static partial class Program
 {
     public static string Version => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
@@ -27,8 +29,10 @@ public static partial class Program
                 case "run": return await Run(s);
                 case "status": return Status(s);
                 case "display": case "display-clear": return await DisplayTest(cmd, args);
+                case "rtsp-password": return RtspPassword(s);
+                case "rtsp-test": return await RtspTest(s, args);
                 default:
-                    Console.WriteLine("用法：ParkDodo.Edge pair <配對碼> [--url 雲端網址] | run | status | display <相機IP> <行> <文字> [秒數] [顏色] | display-clear <相機IP>");
+                    Console.WriteLine("用法：ParkDodo.Edge pair <配對碼> [--url 雲端網址] | run | status | display <相機IP> <行> <文字> [秒數] [顏色] | display-clear <相機IP> | rtsp-password | rtsp-test <相機IP> [路徑]");
                     return 2;
             }
         }
@@ -38,6 +42,81 @@ public static partial class Program
             return 1;
         }
         finally { Log.Drain(); }
+    }
+
+    private static string ReadHidden(string prompt)
+    {
+        Console.Write(prompt);
+        var sb = new System.Text.StringBuilder();
+        if (Console.IsInputRedirected) return Console.ReadLine() ?? "";
+        while (true)
+        {
+            var k = Console.ReadKey(true);
+            if (k.Key == ConsoleKey.Enter) break;
+            if (k.Key == ConsoleKey.Backspace) { if (sb.Length > 0) { sb.Length--; Console.Write("\b \b"); } continue; }
+            if (!char.IsControl(k.KeyChar)) { sb.Append(k.KeyChar); Console.Write('*'); }
+        }
+        Console.WriteLine();
+        return sb.ToString();
+    }
+
+    /// <summary>輸入相機 RTSP 密碼（兩台相機同一組）。畫面只顯示 *，加密存在本機，不寫 settings.json、不上傳。</summary>
+    private static int RtspPassword(Settings s)
+    {
+        var a = ReadHidden("請輸入相機 RTSP 密碼：");
+        if (a.Length == 0) { Console.WriteLine("沒有輸入，未變更"); return 2; }
+        var b = ReadHidden("再輸入一次確認：");
+        if (a != b) { Console.WriteLine("兩次不一樣，未變更"); return 2; }
+        ParkDodo.Edge.Cameras.RtspSecret.Save(s.DataDir, a);
+        Console.WriteLine("✅ 已加密儲存。接著用 rtsp-test <相機IP> 測試。");
+        return 0;
+    }
+
+    // ICE／常見相機的 RTSP 路徑，依序試；可在指令後面直接指定路徑
+    private static readonly string[] RtspCandidates =
+        { "", "/live", "/live/main", "/live/av0", "/av0_0", "/stream1", "/main", "/h264", "/ch01.264", "/0", "/1", "/h264/ch1/main/av_stream", "/cam/realmonitor?channel=1&subtype=0" };
+
+    /// <summary>用 FFmpeg 試著從相機 RTSP 取一張畫面，存成 rtsp-test-<IP>.jpg；成功的路徑寫進 settings.json</summary>
+    private static async Task<int> RtspTest(Settings s, string[] args)
+    {
+        var ip = args.ElementAtOrDefault(1) ?? "";
+        if (!System.Net.IPAddress.TryParse(ip, out _)) { Console.WriteLine("請輸入相機 IP，例如 rtsp-test 192.168.56.100"); return 2; }
+        var ff = ParkDodo.Edge.Cameras.RtspLive.ResolveFfmpeg(s);
+        if (ff is null) { Console.WriteLine($"找不到 ffmpeg.exe，請放在 {AppContext.BaseDirectory}"); return 2; }
+        var pw = ParkDodo.Edge.Cameras.RtspSecret.Load(s.DataDir);
+        if (pw is null) { Console.WriteLine("還沒設定 RTSP 密碼，請先執行 rtsp-password"); return 2; }
+        var paths = args.Length > 2 ? new[] { args[2] } : (s.RtspPath is { Length: > 0 } cur ? new[] { cur } : Array.Empty<string>()).Concat(RtspCandidates).Distinct().ToArray();
+        var outFile = Path.Combine(s.DataDir, $"rtsp-test-{ip}.jpg");
+        foreach (var path in paths)
+        {
+            Console.Write($"試 rtsp://{ip}:{s.RtspPort}{(path.Length > 0 && !path.StartsWith('/') ? "/" : "")}{path} … ");
+            var psi = new System.Diagnostics.ProcessStartInfo(ff) { RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+            foreach (var a in new[] { "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-rtsp_transport", "tcp", "-i", ParkDodo.Edge.Cameras.RtspLive.Url(s, ip, pw, path), "-frames:v", "1", outFile })
+                psi.ArgumentList.Add(a);
+            using var p = System.Diagnostics.Process.Start(psi)!;
+            var errTask = p.StandardError.ReadToEndAsync();
+            await Task.WhenAny(p.WaitForExitAsync(), Task.Delay(10_000));
+            if (!p.HasExited) { try { p.Kill(true); } catch { } Console.WriteLine("逾時"); continue; }
+            var err = ParkDodo.Edge.Cameras.RtspLive.Mask((await errTask).Trim());
+            if (p.ExitCode == 0 && File.Exists(outFile) && new FileInfo(outFile).Length > 1000)
+            {
+                Console.WriteLine("✅ 成功");
+                s.RtspPath = path;
+                s.LiveSource = "rtsp";
+                s.Save();
+                Console.WriteLine($"已寫入 settings.json：rtspPath=\"{path}\"、liveSource=\"rtsp\"。畫面存在 {outFile}，可以打開看看。");
+                Console.WriteLine("重新啟動 ParkDodo Edge 後，後台即時監控就會用這個畫面（工控機要是正式模式 simulate=false）。");
+                return 0;
+            }
+            Console.WriteLine(err.Contains("401") || err.Contains("Unauthorized") ? "密碼不對（401）"
+                : err.Contains("404") || err.Contains("Not Found") ? "沒有這個路徑"
+                : err.Contains("refused") ? "相機拒絕連線（RTSP 可能沒啟用）"
+                : $"失敗：{(err.Length > 120 ? err[..120] : err)}");
+            if (err.Contains("refused")) { Console.WriteLine("請到相機網頁 › 網路參數 › RTSP 勾選啟用並按確認後再試"); return 1; }
+            if (err.Contains("401") || err.Contains("Unauthorized")) { Console.WriteLine("密碼錯誤，請重新執行 rtsp-password 後再試"); return 1; }
+        }
+        Console.WriteLine("全部路徑都沒成功。請確認相機網頁 RTSP 已勾選啟用、按過確認；或把廠商提供的 RTSP 網址（密碼不用給）告訴 Claude。");
+        return 1;
     }
 
     /// <summary>

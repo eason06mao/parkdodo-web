@@ -28,6 +28,20 @@ public sealed class Settings
     /// </summary>
     public bool LiveSnapshot { get; set; }
 
+    /// <summary>
+    /// 後台即時影像來源：off＝不提供；rtsp＝用 FFmpeg 取相機 RTSP 串流（建議，不影響辨識）；sdk＝ICE SDK 抓拍（等同 liveSnapshot=true，未驗證）。
+    /// 沒設定時：liveSnapshot=true 視為 sdk，否則 off。模擬模式一律用模擬圖。
+    /// </summary>
+    public string? LiveSource { get; set; }
+    public string RtspUser { get; set; } = "admin";
+    public int RtspPort { get; set; } = 554;
+    /// <summary>RTSP 影像路徑（rtsp://IP:554 後面那段）；用 rtsp-test 找出來後會自動寫入</summary>
+    public string? RtspPath { get; set; }
+    /// <summary>ffmpeg.exe 位置；空白＝Edge 資料夾裡的 ffmpeg.exe</summary>
+    public string? FfmpegPath { get; set; }
+
+    public string EffectiveLiveSource => (LiveSource ?? (LiveSnapshot ? "sdk" : "off")).Trim().ToLowerInvariant();
+
     public static string DefaultDataDir() => OperatingSystem.IsWindows()
         ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ParkDodo", "Edge")
         : Path.Combine(AppContext.BaseDirectory, "data");

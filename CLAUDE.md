@@ -62,7 +62,7 @@
     （出口原規劃接 Ethernet 3，現場實際插在 Ethernet 4，遠端把號碼搬過去；下次到現場在孔上貼標籤。）
     相機 IP 用相機網頁 `http://<IP>:8000` 改（右下 IP 旁「修改」）；不要按「開門」。IPC 上不可留 55.x 的暫時號碼（會讓上網走錯孔）。
     南屯 IPC 已裝 ICE 客戶端（V2.0.26.1116，曾自動更新），已用防火牆擋住安裝資料夾內所有程式連外；WinPcap／Npcap 未安裝。
-    沙鹿比照同一套（入口 57.100、出口 56.100），尚未到現場設定。
+    沙鹿比照同一套（入口 57.100、出口 56.100），尚未到現場設定。**沙鹿 IPC 尚未裝到現場，預計 12/22（週二）**，後台顯示離線是正常的。
   - 柵欄控制板 H02（直流無刷）：攝影機 OUT1 → UP＋12V；雷達 → VEHICLE DETECTOR。H02 沒有「到位」輸出，
     「已通過」只能從雷達取（雷達能否同時接攝影機 IN1 待廠商確認）。
   - FK 語音編號尚未寫進 settings.json 的 voices（目前只顯示文字）；Demo 工具預設：1 歡迎光臨、2 一路平安、11 請繳費、10 車位已滿，需實機確認。
@@ -133,6 +133,9 @@ PAYUNI_METHODS=Credit,ApplePay,GooglePay,SamsungPay,LinePay,JKoPay、ALERTS=on�
   12/15 業主實測：相機網頁「手動抓拍」＝ POST `/cgi-bin/set.cgi` body `key=capture`，結果經 ws://相機:9998 推回（cmd plateresultupload、
   triger_type swtriger），沒車時車牌回「Unlicensed」。⚠️ 這是「觸發一次辨識」，不適合當每 2 秒的即時影像；SDK 的 Capture 若也是觸發辨識，要改用其他取圖方式。
   工控機已加防護：「Unlicensed／无牌／unknown」及沒有數字的字串不當車牌。
+- **即時影像改用 RTSP（12/16，PR 待合併）**：工控機用 FFmpeg 取相機 RTSP 畫面（不觸發辨識）；`rtsp-password` 存密碼（DPAPI 加密，本機）、
+  `rtsp-test <IP>` 找路徑並寫入 settings.json（liveSource=rtsp）；ffmpeg.exe 由業主自行下載放 Edge 資料夾。南屯兩台 RTSP 已啟用並改密碼（12/16）。
+  模擬模式的「SIM CAMERA」畫面已證明 工控機→雲端→後台 整條通。ICE 相機 RTSP 路徑未知，待 rtsp-test 結果。
 - 後台仍是示範資料的頁面：營運總覽、營收戰情板、例外處理、月租管理、帳號權限、場站與設備。
 - 遠端開閘（後台「即時監控」與手機版 /m/gate）已接真實車道與工控機（PR #34）；尚無兩步驟驗證，
   正式站共用帳密時稽核一律記為 service@parkdodo.tw。
