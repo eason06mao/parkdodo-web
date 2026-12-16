@@ -1,7 +1,7 @@
 // npm run test:display — LED 顯示板文字規則、剩餘車位計算
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_TEXTS, fill, freeSpaces, inReserveWindow, mergeTexts, textWidth, validateSettings, validateTexts } from "../../src/lib/display";
+import { DEFAULT_TEXTS, fill, freeSpaces, inReserveWindow, mergeTexts, textWidth, validateSettings, validateTexts, validateTotalSpaces } from "../../src/lib/display";
 
 const hm = (h: number, m = 0) => h * 60 + m;
 
@@ -56,4 +56,10 @@ test("保留設定檢查", () => {
   assert.match(validateSettings({ ...ok, monthlyReserve: 31 }, 30)!, /不能超過/);
   assert.match(validateSettings({ ...ok, reserveFrom: "25:00" }, 30)!, /格式/);
   assert.match(validateSettings({ ...ok, monthlyReserve: 1.5 }, 30)!, /整數/);
+});
+
+test("總車位檢查", () => {
+  assert.equal(validateTotalSpaces(15), null);
+  assert.match(validateTotalSpaces(0)!, /整數/);
+  assert.match(validateTotalSpaces(1.5)!, /整數/);
 });

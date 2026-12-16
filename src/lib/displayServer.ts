@@ -28,10 +28,11 @@ export async function loadDisplay(db: Db | null, siteCode: string): Promise<Site
 }
 
 /** 儲存並讓該站工控機重新下載設定 */
-export async function saveDisplay(c: Db | null, siteCode: string, s: DisplaySettings, actorEmail: string): Promise<boolean> {
+export async function saveDisplay(c: Db | null, siteCode: string, s: DisplaySettings, actorEmail: string, totalSpaces?: number): Promise<boolean> {
   if (!c) { mock.set(siteCode, s); return true; }
   const site = (await c.query("SELECT id FROM sites WHERE code = $1", [siteCode])).rows[0];
   if (!site) return false;
+  if (totalSpaces !== undefined) await c.query("UPDATE sites SET total_spaces = $2, updated_at = now() WHERE id = $1", [site.id, totalSpaces]);
   const u = (await c.query("SELECT id FROM users WHERE email = $1", [actorEmail])).rows[0];
   await c.query(
     `INSERT INTO site_display_settings (site_id, texts, monthly_reserve, reserve_from, reserve_until, full_blocks_entry, updated_by, updated_at)

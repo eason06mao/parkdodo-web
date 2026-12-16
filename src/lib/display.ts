@@ -91,6 +91,12 @@ export function validateSettings(s: Omit<DisplaySettings, "texts">, totalSpaces:
   return null;
 }
 
+export const MAX_SPACES = 2000;
+export function validateTotalSpaces(n: number): string | null {
+  if (!Number.isInteger(n) || n < 1 || n > MAX_SPACES) return `總車位要是 1–${MAX_SPACES} 的整數`;
+  return null;
+}
+
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** 現在（當地時間幾點幾分）是否在保留時段內；from > until 代表跨午夜 */
