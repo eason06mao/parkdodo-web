@@ -171,7 +171,13 @@ Check("沒有顯示板設定（舊版雲端）時不顯示空位、不擋車", s
     Check("MJPEG：切出第二張、結尾回 null", mr.Next()!.SequenceEqual(j2) && mr.Next() is null);
     Check("RTSP 錯誤訊息遮密碼", RtspLive.Mask("rtsp://admin:secret@1.2.3.4:554/x 401") == "rtsp://***@1.2.3.4:554/x 401");
     Check("RTSP 網址：密碼特殊字元會編碼", RtspLive.Url(new Settings { RtspPath = "live" }, "192.168.56.100", "a@b:c") == "rtsp://admin:a%40b%3Ac@192.168.56.100:554/live");
-    if (RtspLive.ResolveFfmpeg(new Settings()) is { } ff && System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ff, "-version") { RedirectStandardOutput = true }) is { } chk && chk.WaitForExit(5000) && chk.ExitCode == 0)
+    static bool HasFfmpeg(string? ff)
+    {
+        if (ff is null) return false;
+        try { using var chk = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ff, "-version") { RedirectStandardOutput = true })!; return chk.WaitForExit(5000) && chk.ExitCode == 0; }
+        catch (System.ComponentModel.Win32Exception) { return false; }   // CI 機器沒裝 ffmpeg
+    }
+    if (RtspLive.ResolveFfmpeg(new Settings()) is { } ff && HasFfmpeg(ff))
     {
         using var live = new RtspLive(ff, _ => new[] { "-re", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=5" });
         byte[]? frame = null;
