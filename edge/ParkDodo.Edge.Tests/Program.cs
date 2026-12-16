@@ -103,6 +103,18 @@ Check("事件都有寫入佇列", events.Count(e => e.Type == "plate_read") >= 5
 Check("斷網放行有記錄待補收金額", events.Any(e => e.Type == "gate_opened" && e.Payload is { } p && p.ContainsKey("offlineUnpaidAmount")));
 Check("事件 uid 格式符合雲端規則", events.All(e => System.Text.RegularExpressions.Regex.IsMatch(e.Uid, @"^[\w.:-]{8,100}$")));
 
+// ---- 車停在相機前被重複辨識（ICE 約每 20 秒重報）
+var dupState = new LocalState();
+var dupCam = new SimCamera("IN4");
+_ = new LaneController(new LaneController.Context(settings, new Outbox(Path.Combine(dir, "ob4")), dupState, () => null, "TST", () => { }),
+    new LaneConfig { Code = "IN-4", Direction = "entry" }, dupCam, null, "cam-in4", 0, 1);
+var t0 = DateTimeOffset.Now;
+for (var i = 0; i < 6; i++) dupCam.InjectPlate("DUP-0001", at: t0.AddSeconds(i * 20));
+Check("同一台車停在相機前 2 分鐘（每 20 秒重報）：只開閘一次", dupCam.GateOpens == 1);
+Check("重複辨識不會把入場時間改晚", dupState.Inside("DUP0001")!.EntryAt == t0);
+dupCam.InjectPlate("DUP-0001", at: t0.AddSeconds(100 + 60));
+Check("離開超過 30 秒後再來：算新的一次", dupCam.GateOpens == 2 && dupState.Inside("DUP0001")!.EntryAt == t0);
+
 // ---- 顯示板文字與滿位
 Check("顯示板：預設文字代入車牌", DisplayTexts.Render(null, "entry_car", "ABC-1234").SequenceEqual(new[] { "ABC-1234", "歡迎光臨", "" }));
 Check("顯示板：代入金額、空位", DisplayTexts.Render(null, "exit_unpaid", amount: 120)[1] == "120 元" && DisplayTexts.Render(null, "entry_idle", free: 12)[0] == "空位 12");

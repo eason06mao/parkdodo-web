@@ -4,7 +4,7 @@
   "simPort": 8787,
   "offlineUnpaidExit": "hold",
   "minConfidence": 0.7,
-  "duplicateSeconds": 10,
+  "duplicateSeconds": 30,
   "exitWaitMinutes": 5,
   "passSignalEdge": "rise",
   "voices": null,
