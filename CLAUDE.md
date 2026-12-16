@@ -8,9 +8,14 @@
 - **一次只做一件事**。給指令前說清楚驗證程度：本機實際跑過／只檢查語法／未驗證。
   Google Cloud、IPC 上的腳本我無法先實跑，請業主先用「只讀取、不改東西」的指令確認，再執行會改東西的。
 - **有官方文件先查文件**：統一金流文件在對話附件（UPP Ver 2.0 等 PDF），測試方式整理在 `docs/payuni-testing.md`。
-- 改程式一律開 PR，不直接改 main；合併由業主按。commit／PR 結尾加 Claude 署名。
+- 改程式一律開 PR，不直接改 main。commit／PR 結尾加 Claude 署名。
+  **部署流程（12/17 業主決定）**：Claude 開 PR → 等「自動檢查」全綠 → **Claude 自己合併**（`gh pr merge <N> --merge`）→
+  Claude 啟動「部署正式站」（`gh workflow run deploy-prod.yml`）→ **業主只在 GitHub 通知按 Approve**（production 環境核准保留）。
+  工控機程式：合併後 Claude 確認 Actions「工控機程式」綠勾，再告訴業主（或在 IPC 上直接）下載。
   **推送任何修正前，先用 `gh api repos/eason06mao/parkdodo-web/pulls/<N> --jq .merged` 確認 PR 還沒合併**；已合併就另開新 PR
   （12/16 兩次把修正推到已合併的 PR，導致修正沒進 main、工控機建置失敗）。
+- **南屯 IPC 已裝 Claude 桌面版（12/17）**：在 IPC 上開的對話，Claude 直接操作這台電腦（PowerShell、相機網頁、換 exe、看日誌），
+  不用業主來回貼。密碼仍由業主輸入；**開閘測試前先確認現場有人或後台看得到車道**；改相機設定前先截圖說明再按。
 - 說「做好了／在哪裡」之前先實際核對（看程式、gh、瀏覽器），核對不了就說不確定。後台很多頁仍是示範資料，要先講清楚。
 - 不代為登入、不輸入密碼、不貼金鑰；金鑰只放 Secret Manager，由業主用腳本輸入（畫面不顯示）。
   曾外流的密碼要立即更換。不重述業主貼過的金鑰或產品序號。
