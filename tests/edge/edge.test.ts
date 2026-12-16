@@ -269,3 +269,14 @@ async function authenticateById(c: pg.PoolClient, id: string): Promise<Gateway |
     "SELECT g.id, g.site_id, g.config_version, s.code, s.org_id FROM edge_gateways g JOIN sites s ON s.id = g.site_id WHERE g.id = $1", [id])).rows[0];
   return r ? { id: r.id, siteId: r.site_id, siteCode: r.code, orgId: r.org_id, configVersion: Number(r.config_version) } : null;
 }
+
+t("總車位：後台和顯示板設定一起改，工控機設定檔跟著變", async (c) => {
+  const { gw } = await paired(c);
+  const cfg = await getConfig(c, gw);
+  assert.equal(await saveDisplay(c, "TXG001", { texts: cfg.display.texts, monthlyReserve: 3, reserveFrom: "17:30", reserveUntil: "08:00", fullBlocksEntry: false }, "nobody@example.com", 15), true);
+  const gw2 = (await authenticateById(c, gw.id))!;
+  assert.equal(gw2.configVersion, gw.configVersion + 1);
+  const cfg2 = await getConfig(c, gw2);
+  assert.equal(cfg2.display.totalSpaces, 15);
+  assert.equal(cfg2.display.monthlyReserve, 3);
+});

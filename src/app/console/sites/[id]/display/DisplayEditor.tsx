@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  DEFAULT_TEXTS, DISPLAY_SCENES, fill, LINE_WIDTH, textWidth, validateSettings, validateTexts,
+  DEFAULT_TEXTS, DISPLAY_SCENES, fill, LINE_WIDTH, MAX_SPACES, textWidth, validateSettings, validateTexts, validateTotalSpaces,
   type DisplayScene, type DisplaySettings, type SceneLines,
 } from "@/lib/display";
 
@@ -17,16 +17,17 @@ export function DisplayEditor({ siteId, totalSpaces, initial, canEdit }: { siteI
   const [scene, setScene] = useState<DisplayScene>("entry_idle");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [total, setTotal] = useState<number>(totalSpaces);
 
   const setLine = (k: DisplayScene, i: number, v: string) => {
     setS((p) => { const lines = [...p.texts[k]] as SceneLines; lines[i] = v; return { ...p, texts: { ...p.texts, [k]: lines } }; });
     setMsg(null);
   };
-  const problem = validateTexts(s.texts) ?? validateSettings(s, totalSpaces);
+  const problem = validateTotalSpaces(total) ?? validateTexts(s.texts) ?? validateSettings(s, total);
 
   const save = async () => {
     setBusy(true); setMsg(null);
-    const res = await fetch(`/api/sites/${siteId}/display`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(s) });
+    const res = await fetch(`/api/sites/${siteId}/display`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...s, totalSpaces: total }) });
     const body = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { setMsg({ ok: false, text: body.message ?? "儲存失敗。" }); return; }
@@ -89,10 +90,14 @@ export function DisplayEditor({ siteId, totalSpaces, initial, canEdit }: { siteI
 
         <section className="pd-card" aria-labelledby="sp-h">
           <h2 id="sp-h" className="pd-serif" style={{ margin: "0 0 10px", fontSize: 18 }}>剩餘車位與月租保留</h2>
-          <p className="pd-label" style={{ margin: "0 0 12px" }}>總車位 <span className="pd-mono">{totalSpaces}</span> 格。空位＝總車位－場內臨停車－月租保留。</p>
+          <p className="pd-label" style={{ margin: "0 0 12px" }}>空位＝總車位－場內臨停車－月租保留。</p>
           <div style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "10px 14px", alignItems: "center" }}>
+            <label htmlFor="ts">總車位</label>
+            <span><input id="ts" className="pd-input" type="number" min={1} max={MAX_SPACES} value={Number.isNaN(total) ? "" : total} disabled={!canEdit}
+              onChange={(e) => { setTotal(e.target.value === "" ? Number.NaN : Number(e.target.value)); setMsg(null); }} style={{ width: 90 }} /> 格
+              {total !== totalSpaces && !Number.isNaN(total) && <span className="pd-label">（原本 {totalSpaces} 格）</span>}</span>
             <label htmlFor="mr">月租保留車位</label>
-            <span><input id="mr" className="pd-input" type="number" min={0} max={totalSpaces} value={Number.isNaN(s.monthlyReserve) ? "" : s.monthlyReserve} disabled={!canEdit}
+            <span><input id="mr" className="pd-input" type="number" min={0} max={Number.isNaN(total) ? undefined : total} value={Number.isNaN(s.monthlyReserve) ? "" : s.monthlyReserve} disabled={!canEdit}
               onChange={(e) => { setS((p) => ({ ...p, monthlyReserve: e.target.value === "" ? Number.NaN : Number(e.target.value) })); setMsg(null); }} style={{ width: 90 }} /> 格</span>
             <label htmlFor="rf">保留時段</label>
             <span>
