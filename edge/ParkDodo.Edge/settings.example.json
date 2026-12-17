@@ -3,7 +3,7 @@
   "simulate": false,
   "simPort": 8787,
   "offlineUnpaidExit": "hold",
-  "minConfidence": 0.7,
+  "minConfidence": 0,
   "duplicateSeconds": 30,
   "exitWaitMinutes": 5,
   "passSignalEdge": "rise",

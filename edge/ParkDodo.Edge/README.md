@@ -11,14 +11,15 @@ ICE 相機 ──繼電器 IO1──▶ 柵欄機（開閘）
 
 ## 需要準備
 
-1. Windows 10／11（64 位元），建議 IoT Enterprise LTSC
+1. Windows 10／11（64 位元，本程式以 32 位元執行），建議 IoT Enterprise LTSC
 2. 工控機與相機在同一個網段（例：工控機 192.168.1.10，相機 192.168.1.100／101）
-3. ICE SDK 的 DLL（廠商提供，**不放在 Git**）：把 SDK 裡 `ice_ipcsdk/bin`（64 位元版）全部檔案複製到本程式資料夾
-   `ice_ipcsdk.dll`、`avutil-52.dll`、`hi_h264dec_w64.dll`、`swscale-2.dll`、`draw.dll`、`draw.ini`、`ice_decode.dll`、`zlibwapi.dll` 等
+3. ICE SDK 的 DLL（廠商提供，**不放在 Git**）：用 **中文版 V1.1.1（32 位元）**，從 ICE「車牌識別一體機客戶端」安裝資料夾
+   （`C:\Program Files (x86)\車牌識別壹體機客戶端`）複製 `ice_ipcsdk.dll`、`ice_decode.dll`、`avutil-52.dll`、`swscale-2.dll`、`zlibwapi.dll`、`draw.dll`、`draw.ini` 到本程式資料夾。
+   **不要用英文版 V1.3.1.72**：2026-12-17 南屯實測，英文版（64／32 位元都一樣）連得上相機、能開閘，但收不到辨識結果
 
 ## 第一次安裝（約 10 分鐘）
 
-1. 把 `ParkDodo.Edge-win-x64.zip` 解壓縮到 `C:\ParkDodo\Edge`，放入上面的 ICE DLL
+1. 把 `ParkDodo.Edge-win-x86.zip` 解壓縮到 `C:\ParkDodo\Edge`，放入上面的 ICE DLL
 2. 複製 `settings.example.json` 為 `settings.json`，把 `cloudUrl` 改成雲端網址
 3. 後台「場站與設備 → 站點 → 配對工控機」，取得 8 位數配對碼（10 分鐘內有效）
 4. 在 `C:\ParkDodo\Edge` 開啟「命令提示字元（系統管理員）」：
@@ -52,9 +53,11 @@ ICE 相機 ──繼電器 IO1──▶ 柵欄機（開閘）
 
 ## 常見問題
 
-- **啟動時說找不到 ice_ipcsdk.dll 或載入失敗**：確認放的是 64 位元版 DLL，且整個 `bin` 資料夾的相依檔都在；若仍失敗，安裝 Microsoft Visual C++ 可轉散發套件（x64）。
+- **啟動時說找不到 ice_ipcsdk.dll 或載入失敗**：確認放的是客戶端資料夾裡的 32 位元 DLL，上面列的相依檔都在；若仍失敗，安裝 Microsoft Visual C++ 可轉散發套件（x86）。
 - **相機一直離線**：工控機能不能 ping 到相機 IP；相機和工控機要在同一網段；防火牆允許程式連線。
 - **顯示卡沒有字**：確認後台的顯示卡位址（出廠 100）與相機 RS-485 接線（A/B 是否接反）。
+- **辨識時顯示卡不顯示或亂掉**：相機網頁「字幕機參數 → 字幕機模式」要設「離線啟用」，設「強制啟用」時相機和本程式會同時送字而互相干擾。
+- **相機有辨識、日誌卻沒有「辨識」**：確認用的是中文版 V1.1.1 DLL；程式連上相機時會連相機的 8200 埠（辨識推送）。
 - **後台顯示「待配對」**：配對碼 10 分鐘內有效，過期請重新產生。
 
 ## 檔案位置

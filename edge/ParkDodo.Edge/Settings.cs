@@ -13,7 +13,8 @@ public sealed class Settings
     public int SimPort { get; set; } = 8787;
     /// <summary>斷網且未付款時：hold＝不開閘、顯示請按對講；open＝放行並記錄待補收</summary>
     public string OfflineUnpaidExit { get; set; } = "hold";
-    public double MinConfidence { get; set; } = 0.7;
+    // ICE 中文版 SDK V1.1.1 回呼的信心值單位未確認（南屯清楚車牌回 27.16，換算 0.27），預設不擋；確認後再調高
+    public double MinConfidence { get; set; } = 0;
     /// <summary>同一車道、同一車牌持續被辨識時，間隔幾秒內都只算一次（滑動視窗；程式最少用 30 秒）</summary>
     public int DuplicateSeconds { get; set; } = 30;
     /// <summary>出口等待付款最長幾分鐘（期間每 2 秒向雲端確認）</summary>
