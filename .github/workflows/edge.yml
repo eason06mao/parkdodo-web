@@ -1,5 +1,6 @@
 # 場站工控機程式（ParkDodo Edge）：測試，並產生 Windows 安裝包
-# 安裝包下載：Actions → 「工控機程式」→ 最新一次執行 → 下方 Artifacts 的 ParkDodo.Edge-win-x64
+# 安裝包下載：Actions → 「工控機程式」→ 最新一次執行 → 下方 Artifacts 的 ParkDodo.Edge-win-x86
+# 32 位元：ICE 相機的中文版 SDK（V1.1.1）只有 32 位元，英文版 64 位元 SDK 收不到辨識結果（2026-12-17 南屯實測）
 name: 工控機程式
 
 on:
@@ -45,16 +46,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "8.0.x" }
-      - name: 發布（win-x64、自包含、單一執行檔，現場不用另外安裝 .NET）
+      - name: 發布（win-x86、自包含、單一執行檔，現場不用另外安裝 .NET）
         shell: pwsh
         run: |
           Remove-Item edge/ParkDodo.Edge/nuget.config
-          dotnet publish edge/ParkDodo.Edge/ParkDodo.Edge.csproj -c Release -r win-x64 --self-contained true `
+          dotnet publish edge/ParkDodo.Edge/ParkDodo.Edge.csproj -c Release -r win-x86 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
           Remove-Item out/*.pdb -ErrorAction SilentlyContinue
-          "ICE SDK 的 DLL 請從廠商 SDK（ice_ipcsdk/bin，64 位元）複製到這個資料夾，詳見 README.md" | Out-File out/請放入ICE_SDK_DLL.txt -Encoding utf8
+          "ICE SDK 的 DLL 請從 ICE 車牌識別一體機客戶端的安裝資料夾（中文版 V1.1.1，32 位元）複製到這個資料夾，詳見 README.md" | Out-File out/請放入ICE_SDK_DLL.txt -Encoding utf8
       - uses: actions/upload-artifact@v4
         with:
-          name: ParkDodo.Edge-win-x64
+          name: ParkDodo.Edge-win-x86
           path: out/
           retention-days: 30
