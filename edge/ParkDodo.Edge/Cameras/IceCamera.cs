@@ -88,17 +88,19 @@ public sealed class IceCamera : ILaneCamera
         fixed (byte* p = data) return IceSdk.ICE_IPCSDK_TransSerialPort(_h, p, (uint)data.Length) == 1;
     }
 
-    private void HandlePlate(IntPtr param, IntPtr ip, IntPtr result, IntPtr fullPic, int fullLen, IntPtr platePic, int plateLen, uint r1, uint r2)
+    private void HandlePlate(IntPtr param, IntPtr ip, IntPtr number, IntPtr color, IntPtr fullPic, uint fullLen,
+        IntPtr platePic, uint plateLen, short left, short top, short right, short bottom, float confidence,
+        uint vehicleColor, uint plateType, uint vehicleDir, uint alarmType, uint serialNum, uint capTime, uint resultHigh, uint resultLow)
     {
         try
         {
-            var buf = new byte[IceSdk.ResultReadBytes];
-            Marshal.Copy(result, buf, 0, buf.Length);
-            var plate = CString(buf, IceSdk.OffPlate, 128);
-            var falsePlate = BitConverter.ToInt32(buf, IceSdk.OffFalsePlate) != 0;
-            double conf = BitConverter.ToSingle(buf, IceSdk.OffConfidence);
-            if (conf > 1) conf /= 100.0;                       // 廠商可能回 0–100
-            var at = CapTime(buf) ?? DateTimeOffset.Now;
+            var plate = CString(number, 64);
+            // 中文版的偽車牌走另一個回呼（SetFlasePlateCallback，本程式沒有註冊），這裡收到的都是一般辨識結果
+            const bool falsePlate = false;
+            // 信心值的單位尚未和廠商確認（南屯實測清楚車牌回 27.16）；照 0–100 換算，門檻由 settings.json 的 minConfidence 決定
+            double conf = float.IsFinite(confidence) ? confidence : 0;
+            if (conf > 1) conf /= 100.0;
+            var at = capTime > 1_600_000_000 ? DateTimeOffset.FromUnixTimeSeconds(capTime).ToOffset(TimeSpan.FromHours(8)) : DateTimeOffset.Now;
             var plateJpeg = Copy(platePic, plateLen);
             var fullJpeg = Copy(fullPic, fullLen);
             ThreadPool.QueueUserWorkItem(_ => PlateRead?.Invoke(new PlateRead(plate, conf, at, plateJpeg, fullJpeg, falsePlate)));
@@ -119,7 +121,11 @@ public sealed class IceCamera : ILaneCamera
         }
     }
 
-    private void HandleDevice(IntPtr param, IntPtr handle, IntPtr ip, uint type, uint d1, uint d2, uint d3, uint d4) => SetOnline(type == 1);
+    // type：0 離線、1 上線、2 IO 變化（IO 由 HandleIo 處理，這裡略過）
+    private void HandleDevice(IntPtr param, IntPtr ip, uint type, uint d1, uint d2, uint d3, uint d4)
+    {
+        if (type <= 1) SetOnline(type == 1);
+    }
 
     private void SetOnline(bool v)
     {
@@ -128,24 +134,21 @@ public sealed class IceCamera : ILaneCamera
         ThreadPool.QueueUserWorkItem(_ => OnlineChanged?.Invoke(v));
     }
 
-    private static string CString(byte[] b, int off, int max)
+    /// <summary>讀 SDK 給的 GBK 字串（最多 max 位元組，遇到 0 結束）</summary>
+    private static string CString(IntPtr p, int max)
     {
-        var len = Array.IndexOf(b, (byte)0, off, max) is var z and >= 0 ? z - off : max;
-        return Gbk.GetString(b, off, len).Trim();
+        if (p == IntPtr.Zero) return "";
+        var b = new byte[max];
+        var n = 0;
+        while (n < max) { var c = Marshal.ReadByte(p, n); if (c == 0) break; b[n++] = c; }
+        return Gbk.GetString(b, 0, n).Trim();
     }
 
-    private static DateTimeOffset? CapTime(byte[] b)
+    private static byte[]? Copy(IntPtr p, uint len)
     {
-        int I(int k) => BitConverter.ToInt32(b, IceSdk.OffCapTime + k * 4);
-        try { return I(0) > 2000 ? new DateTimeOffset(I(0), I(1), I(2), I(3), I(4), I(5), TimeSpan.FromHours(8)) : null; }
-        catch { return null; }
-    }
-
-    private static byte[]? Copy(IntPtr p, int len)
-    {
-        if (p == IntPtr.Zero || len <= 0 || len > 4_000_000) return null;
+        if (p == IntPtr.Zero || len == 0 || len > 4_000_000) return null;
         var b = new byte[len];
-        Marshal.Copy(p, b, 0, len);
+        Marshal.Copy(p, b, 0, (int)len);
         return b;
     }
 
