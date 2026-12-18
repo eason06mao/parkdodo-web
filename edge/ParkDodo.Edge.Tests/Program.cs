@@ -160,6 +160,24 @@ idleLane.Tick();
 Check("入口：數字沒變不重送", idleCam.Rs485Sent.Count == 1);
 Check("沒有顯示板設定（舊版雲端）時不顯示空位、不擋車", st.FreeSpaces(DateTime.Now) is null);
 
+// ---- 顯示板時鐘對時（0x10：年後兩位、月、日、時、分、秒）
+{
+    var tp = new ParkDodo.Edge.FkProtocol.FkPacketBuilder(100).SetTime(new DateTime(2026, 12, 18, 13, 22, 5));
+    Check("對時封包：指令 0x10、6 bytes 數值、CRC 正確", tp[5] == 0x10 && tp[7] == 6
+        && tp[8..14].SequenceEqual(new byte[] { 0x1A, 0x0C, 0x12, 0x0D, 0x16, 0x05 }) && ParkDodo.Edge.FkProtocol.FkPacketBuilder.Verify(tp));
+    var tb = new ParkDodo.Edge.FkProtocol.FkPacketBuilder(100).SetTime(new DateTime(2026, 12, 18, 13, 22, 5), bcd: true);
+    Check("對時封包：BCD 格式", tb[8..14].SequenceEqual(new byte[] { 0x26, 0x12, 0x18, 0x13, 0x22, 0x05 }));
+
+    var clkCam = new SimCamera("IN5");
+    var clkLane = new LaneController(new LaneController.Context(settings, ob3, new LocalState(), () => null, "TST", () => { }),
+        new LaneConfig { Code = "IN-5", Direction = "entry" }, clkCam, new FkDisplay(clkCam, 100), "cam-in5", 0, 1);
+    Check("對時：相機離線時不送", !clkLane.SyncClockIfDue(new DateTime(2026, 12, 18, 13, 0, 0)) && clkCam.Rs485Sent.Count == 0);
+    clkCam.Start();
+    Check("對時：啟動後第一次會送", clkLane.SyncClockIfDue(new DateTime(2026, 12, 18, 13, 0, 0)) && clkCam.Rs485Sent.LastOrDefault()?[5] == 0x10);
+    Check("對時：同一天不重送", !clkLane.SyncClockIfDue(new DateTime(2026, 12, 18, 23, 59, 0)) && !clkLane.SyncClockIfDue(new DateTime(2026, 12, 19, 2, 59, 0)));
+    Check("對時：隔天凌晨 3 點後再送一次", clkLane.SyncClockIfDue(new DateTime(2026, 12, 19, 3, 0, 0)));
+}
+
 // ---- 即時影像：FFmpeg 串流切 JPEG（用 ffmpeg 內建測試畫面代替 RTSP）
 {
     var ms = new MemoryStream();

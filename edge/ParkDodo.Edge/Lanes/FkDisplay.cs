@@ -5,7 +5,7 @@ using ParkDodo.Edge.Util;
 namespace ParkDodo.Edge.Lanes;
 
 /// <summary>
-/// FK 顯示語音卡（經相機 RS-485 透傳；相機 RS485-1 要設「透傳」模式）。只送「可自動發送」的顯示指令（臨時文字、取消臨時顯示、語音）；
+/// FK 顯示語音卡（經相機 RS-485 透傳；相機 RS485-1 要設「透傳」模式）。只送「可自動發送」的顯示指令（臨時文字、取消臨時顯示、語音、時鐘對時）；
 /// 廣告、音量、地址、波特率、加解密等參數指令廠商註明自動發送可能損壞硬體，本程式不會發送。
 /// 顯示板 4 行 × 4 個中文字：第 1 行是顯示板自己的時鐘，程式只送第 2–4 行，空字串的行不送（維持原本的字）。
 /// 語音只在設定了語音編號時播放（各卡燒錄內容不同）。
@@ -29,9 +29,22 @@ public sealed class FkDisplay(ILaneCamera camera, byte address, IReadOnlyDiction
     /// <summary>取消第 2–4 行的臨時顯示（第 1 行時鐘不動）</summary>
     public void Clear() { lock (_lock) Send(_fk.CancelTemp(0x0E)); }
 
-    private void Send(byte[] packet)
+    /// <summary>顯示卡時鐘格式：true＝直接用數值，false＝BCD（2026-12-18 南屯入口、出口顯示板實測：數值格式正確）</summary>
+    public const bool ClockBinary = true;
+
+    public static DateTime TaipeiNow() => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).DateTime;
+
+    /// <summary>把顯示板第 1 行時鐘對成台灣時間；回傳是否送出成功</summary>
+    public bool SyncClock()
     {
-        if (!camera.SendRs485(packet)) Log.Warn($"顯示卡指令送出失敗（{camera.Name}）");
+        lock (_lock) return Send(_fk.SetTime(TaipeiNow(), bcd: !ClockBinary));
+    }
+
+    private bool Send(byte[] packet)
+    {
+        var ok = camera.SendRs485(packet);
+        if (!ok) Log.Warn($"顯示卡指令送出失敗（{camera.Name}）");
         Thread.Sleep(60);   // 連續封包間隔，避免顯示卡漏收
+        return ok;
     }
 }

@@ -9,6 +9,7 @@ using ParkDodo.Edge.Util;
 //   ParkDodo.Edge.exe status                                    顯示設定、配對狀態、待上傳筆數
 //   ParkDodo.Edge.exe display <相機IP> <行 1-4> <文字> [秒數] [顏色 1-7] [--addr 100]   測試 LED 顯示板（只送顯示文字）
 //   ParkDodo.Edge.exe display-clear <相機IP> [--addr 100]                                取消臨時顯示，恢復顯示板原本畫面
+//   ParkDodo.Edge.exe display-time <相機IP> [--addr 100]                                 顯示板時鐘對時（執行中也會在啟動時與每天凌晨 3 點自動對時）
 //   ParkDodo.Edge.exe rtsp-password                     輸入相機 RTSP 密碼（畫面不顯示，加密存在本機）
 //   ParkDodo.Edge.exe rtsp-test <相機IP> [路徑]           測試 RTSP 能不能取到畫面；找到可用路徑會寫進 settings.json
 public static partial class Program
@@ -28,11 +29,11 @@ public static partial class Program
                 case "pair": return await Pair(s, args);
                 case "run": return await Run(s);
                 case "status": return Status(s);
-                case "display": case "display-clear": return await DisplayTest(cmd, args);
+                case "display": case "display-clear": case "display-time": return await DisplayTest(cmd, args);
                 case "rtsp-password": return RtspPassword(s);
                 case "rtsp-test": return await RtspTest(s, args);
                 default:
-                    Console.WriteLine("用法：ParkDodo.Edge pair <配對碼> [--url 雲端網址] | run | status | display <相機IP> <行> <文字> [秒數] [顏色] | display-clear <相機IP> | rtsp-password | rtsp-test <相機IP> [路徑]");
+                    Console.WriteLine("用法：ParkDodo.Edge pair <配對碼> [--url 雲端網址] | run | status | display <相機IP> <行> <文字> [秒數] [顏色] | display-clear <相機IP> | display-time <相機IP> | rtsp-password | rtsp-test <相機IP> [路徑]");
                     return 2;
             }
         }
@@ -134,6 +135,14 @@ public static partial class Program
         byte[] packet;
         var fk = new ParkDodo.Edge.FkProtocol.FkPacketBuilder(addr);
         if (cmd == "display-clear") packet = fk.CancelTemp();
+        else if (cmd == "display-time")
+        {
+            var now = ParkDodo.Edge.Lanes.FkDisplay.TaipeiNow();
+            var bcd = rest.Contains("--bcd") || !ParkDodo.Edge.Lanes.FkDisplay.ClockBinary;
+            if (rest.Contains("--binary")) bcd = false;
+            packet = fk.SetTime(now, bcd);
+            Console.WriteLine($"送到 {ip}（顯示卡地址 {addr}）：顯示板時鐘對時為 {now:yyyy-MM-dd HH:mm:ss}（{(bcd ? "BCD" : "數值")}格式）");
+        }
         else
         {
             if (!byte.TryParse(rest.ElementAtOrDefault(1), out var line) || line is < 1 or > 4) { Console.WriteLine("行數要是 1–4"); return 2; }

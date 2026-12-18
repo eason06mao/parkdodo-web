@@ -28,6 +28,9 @@ public sealed class LaneController : IDisposable
     // 入口平常顯示（空位）：車來的訊息顯示完之後再送回來
     private DateTimeOffset _busyUntil = DateTimeOffset.MinValue, _idleAt = DateTimeOffset.MinValue;
     private string? _idleShown;
+    // 顯示板時鐘：啟動後第一次相機在線時對時，之後每天凌晨 3 點後對一次；送失敗 1 分鐘後再試
+    private DateTime? _clockSyncedFor;
+    private DateTimeOffset _clockRetryAt = DateTimeOffset.MinValue;
 
     private sealed record Waiting(string Plate, string? SessionId, DateTimeOffset Since, string Reason, long? Amount);
 
@@ -186,6 +189,7 @@ public sealed class LaneController : IDisposable
     /// <summary>每 2 秒：入口更新平常顯示（空位）；出口等待付款中的車，問雲端付好了沒</summary>
     public void Tick()
     {
+        SyncClockIfDue(FkDisplay.TaipeiNow());
         if (!IsExit) { RefreshIdle(); return; }
         Waiting? w;
         lock (_lock) w = _waiting;
@@ -270,6 +274,25 @@ public sealed class LaneController : IDisposable
         if (_display is null) return;
         _display.Lines(lines, seconds, color, voice);
         lock (_lock) { _busyUntil = DateTimeOffset.Now.AddSeconds(seconds + 1); _idleShown = null; }
+    }
+
+    /// <summary>
+    /// 顯示板時鐘對時：程式啟動後第一次（相機在線時）、之後台灣時間每天 3 點後一次。
+    /// 「對時日」以 3 點為界：3 點前算前一天，所以凌晨 0–3 點重開機也會先對一次，3 點後再對一次。
+    /// </summary>
+    public bool SyncClockIfDue(DateTime taipeiNow)
+    {
+        if (_display is null || !_camera.Online || DateTimeOffset.Now < _clockRetryAt) return false;
+        var day = taipeiNow.AddHours(-3).Date;
+        if (_clockSyncedFor == day) return false;
+        if (_display.SyncClock())
+        {
+            _clockSyncedFor = day;
+            Log.Info($"車道 {Code} 顯示板時鐘已對時（{taipeiNow:yyyy-MM-dd HH:mm:ss}）");
+            return true;
+        }
+        _clockRetryAt = DateTimeOffset.Now.AddMinutes(1);
+        return false;
     }
 
     /// <summary>入口平常顯示「空位 N」：數字變了才送；每 5 分鐘補送一次（顯示板重開機也會恢復）</summary>
