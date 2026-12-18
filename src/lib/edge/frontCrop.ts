@@ -47,24 +47,48 @@ export function locate(full: Gray, tpl: Gray): { x: number; y: number; score: nu
   return best.score >= 0 ? best : null;
 }
 
-/** 回傳裁好的 JPEG；找不到車牌位置時回傳 null */
-export async function makeFrontCrop(fullJpeg: Buffer, plateJpeg: Buffer): Promise<Buffer | null> {
-  const [fm, pm] = await Promise.all([sharp(fullJpeg).metadata(), sharp(plateJpeg).metadata()]);
-  if (!fm.width || !fm.height || !pm.width || !pm.height || pm.width >= fm.width) return null;
+/** 車牌位置（整張照片的像素座標） */
+export interface PlateBox { x: number; y: number; w: number; h: number }
+
+/** 相機回報的 [左, 上, 右, 下] 轉成車牌位置；超出照片範圍或形狀不像車牌就不採用 */
+export function rectToBox(rect: unknown, width: number, height: number): PlateBox | null {
+  if (!Array.isArray(rect) || rect.length !== 4 || !rect.every((v) => Number.isFinite(v))) return null;
+  const [l, t, r, b] = rect as number[];
+  const w = r - l, h = b - t;
+  if (l < 0 || t < 0 || r > width || b > height || w < 20 || h < 8) return null;
+  const ratio = w / h;
+  if (ratio < 1.2 || ratio > 8) return null;
+  return { x: l, y: t, w, h };
+}
+
+/** 以車牌為中心往外裁：寬 3.2 倍車牌、高 4.2 倍（上方多留給水箱罩／車頭） */
+async function cropAround(fullJpeg: Buffer, fw: number, fh: number, p: PlateBox): Promise<Buffer> {
+  const cx = p.x + p.w / 2;
+  const cw = Math.min(fw, Math.round(p.w * 3.2));
+  const ch = Math.min(fh, Math.round(p.h * 4.2));
+  const left = Math.round(Math.min(Math.max(0, cx - cw / 2), fw - cw));
+  const top = Math.round(Math.min(Math.max(0, p.y + p.h * 0.5 - ch * 0.62), fh - ch));
+  return sharp(fullJpeg).extract({ left, top, width: cw, height: ch }).resize({ width: FRONT_WIDTH, withoutEnlargement: true })
+    .jpeg({ quality: 72, mozjpeg: true }).toBuffer();
+}
+
+/**
+ * 回傳裁好的 JPEG。優先用相機回報的車牌位置（rect）；沒有或不合理時，用車牌特寫在整張裡比對位置。
+ * 都找不到時回傳 null。
+ */
+export async function makeFrontCrop(fullJpeg: Buffer, plateJpeg: Buffer | null, rect?: unknown): Promise<Buffer | null> {
+  const fm = await sharp(fullJpeg).metadata();
+  if (!fm.width || !fm.height) return null;
+  const box = rectToBox(rect, fm.width, fm.height);
+  if (box) return cropAround(fullJpeg, fm.width, fm.height, box);
+  if (!plateJpeg) return null;
+  const pm = await sharp(plateJpeg).metadata();
+  if (!pm.width || !pm.height || pm.width >= fm.width) return null;
   const scale = Math.min(1, Math.max(320 / fm.width, Math.min(960 / fm.width, TARGET_PLATE_W / pm.width)));
   const fw = Math.round(fm.width * scale), fh = Math.round(fm.height * scale);
   const pw = Math.max(4, Math.round(pm.width * scale)), ph = Math.max(4, Math.round(pm.height * scale));
   const [full, tpl] = await Promise.all([gray(fullJpeg, fw, fh), gray(plateJpeg, pw, ph)]);
   const hit = locate(full, tpl);
   if (!hit || hit.score < MIN_SCORE) return null;
-
-  // 換回原圖座標，往外擴：寬 3.2 倍車牌、高 4.2 倍（上方多留給水箱罩／車頭）
-  const px = hit.x / scale, py = hit.y / scale, pW = pm.width, pH = pm.height;
-  const cx = px + pW / 2;
-  const cw = Math.min(fm.width, Math.round(pW * 3.2));
-  const ch = Math.min(fm.height, Math.round(pH * 4.2));
-  const left = Math.round(Math.min(Math.max(0, cx - cw / 2), fm.width - cw));
-  const top = Math.round(Math.min(Math.max(0, py + pH * 0.5 - ch * 0.62), fm.height - ch));
-  return sharp(fullJpeg).extract({ left, top, width: cw, height: ch }).resize({ width: FRONT_WIDTH, withoutEnlargement: true })
-    .jpeg({ quality: 72, mozjpeg: true }).toBuffer();
+  return cropAround(fullJpeg, fm.width, fm.height, { x: hit.x / scale, y: hit.y / scale, w: pm.width, h: pm.height });
 }

@@ -1,6 +1,7 @@
 namespace ParkDodo.Edge.Cameras;
 
-public sealed record PlateRead(string Plate, double Confidence, DateTimeOffset At, byte[]? PlateJpeg, byte[]? FullJpeg, bool FalsePlate);
+/// <param name="PlateRect">車牌在整張照片的位置 [左, 上, 右, 下]（像素，相機回報）；雲端用來裁「車牌＋車頭」認車照</param>
+public sealed record PlateRead(string Plate, double Confidence, DateTimeOffset At, byte[]? PlateJpeg, byte[]? FullJpeg, bool FalsePlate, int[]? PlateRect = null);
 
 /// <summary>
 /// 車道相機（ICE 車牌辨識攝影機）。柵欄由相機繼電器控制、雷達「已通過」接相機 IO 輸入、FK 顯示卡接相機 RS-485，

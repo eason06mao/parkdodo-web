@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { locate, makeFrontCrop } from "../../src/lib/edge/frontCrop";
+import { locate, makeFrontCrop, rectToBox } from "../../src/lib/edge/frontCrop";
 
 // 合成一張「路面＋車」的 1920×1080 照片：低頻紋理放大，再畫上車牌（白底黑字塊）
 async function scene(seed: number) {
@@ -43,4 +43,15 @@ test("特寫不屬於這張照片時回傳 null（改用車牌特寫）", async 
   const a = await scene(11);
   const noise = await sharp(Buffer.from(Array.from({ length: 200 * 60 * 3 }, (_, i) => (i * 7919) % 251)), { raw: { width: 200, height: 60, channels: 3 } }).jpeg().toBuffer();
   assert.equal(await makeFrontCrop(a.full, noise), null);
+});
+
+test("用相機回報的車牌位置裁車頭（不需要車牌特寫）", async () => {
+  const { full } = await scene(5);
+  const out = await makeFrontCrop(full, null, [900, 700, 1100, 760]);
+  assert.ok(out, "有位置就要裁得出來");
+  assert.equal((await sharp(out!).metadata()).width, 480);
+  // 位置不合理（超出照片、形狀不像車牌）不採用；又沒有特寫 → null
+  assert.equal(await makeFrontCrop(full, null, [900, 700, 2100, 760]), null);
+  assert.equal(rectToBox([10, 10, 40, 200], 1920, 1080), null);
+  assert.deepEqual(rectToBox([900, 700, 1100, 760], 1920, 1080), { x: 900, y: 700, w: 200, h: 60 });
 });
