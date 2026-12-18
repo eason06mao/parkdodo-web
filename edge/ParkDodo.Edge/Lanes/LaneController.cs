@@ -189,14 +189,14 @@ public sealed class LaneController : IDisposable
         }
     }
 
-    /// <summary>每 2 秒：入口更新平常顯示（空位）；出口等待付款中的車，問雲端付好了沒</summary>
+    /// <summary>每 2 秒：入口更新平常顯示（空位）；出口沒車時送平常顯示，有車在等付款就問雲端付好了沒</summary>
     public void Tick()
     {
         SyncClockIfDue(FkDisplay.TaipeiNow());
         if (!IsExit) { RefreshIdle(); return; }
         Waiting? w;
         lock (_lock) w = _waiting;
-        if (w is null) return;
+        if (w is null) { RefreshExitIdle(); return; }
         if (DateTimeOffset.Now - w.Since > TimeSpan.FromMinutes(_ctx.Settings.ExitWaitMinutes))
         {
             lock (_lock) _waiting = null;
@@ -317,6 +317,33 @@ public sealed class LaneController : IDisposable
         if (lines.All(string.IsNullOrWhiteSpace)) return;
         _display.Lines(lines, seconds: 0, color: free > 0 ? (byte)2 : (byte)1);
     }
+
+    /// <summary>
+    /// 出口平常顯示（後台「出口・沒車」）：沒有車在等付款時送；文字變了才送，每 5 分鐘補送一次。
+    /// 後台改成全空白：取消系統送的字，回到顯示板原本的字。
+    /// </summary>
+    private void RefreshExitIdle()
+    {
+        if (_display is null || !Active || _ctx.State.Display is null) return;
+        var lines = ExitIdleLines();
+        var sig = string.Join("|", lines);
+        var blank = lines.All(string.IsNullOrWhiteSpace);
+        var now = DateTimeOffset.Now;
+        bool clearFirst;
+        lock (_lock)
+        {
+            if (now < _busyUntil) return;
+            if (sig == _idleShown && (blank || now - _idleAt < TimeSpan.FromMinutes(5))) return;
+            // 文字改了：先取消之前送的字（常駐），否則改成空白的那一行會一直留著舊字
+            clearFirst = _idleShown is not null && sig != _idleShown && _idleShown.Replace("|", "").Trim() != "";
+            _idleShown = sig; _idleAt = now;
+        }
+        if (clearFirst) _display.Clear();
+        if (!blank) _display.Lines(lines, seconds: 0, color: 2);
+    }
+
+    internal string[] ExitIdleLines() =>
+        DisplayTexts.Render(_ctx.State.Display?.Texts, "exit_idle", free: _ctx.State.FreeSpaces(DateTime.Now));
 
     // ------------------------------------------------------------------ 工具
 

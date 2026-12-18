@@ -33,6 +33,15 @@ test("舊資料或缺欄位時用預設", () => {
   assert.deepEqual(m.exit_paid, DEFAULT_TEXTS.exit_paid);
 });
 
+test("出口・沒車：舊資料沒有這一列時預設全空白，可以填字", () => {
+  const m = mergeTexts({ entry_idle: ["空位 {剩餘}", "", ""] });
+  assert.deepEqual(m.exit_idle, ["", "", ""]);
+  m.exit_idle = ["", "謝謝光臨", ""];
+  assert.equal(validateTexts(m), null);
+  m.exit_idle[1] = "謝謝光臨歡迎再來";
+  assert.match(validateTexts(m)!, /出口・沒車.*太長/);
+});
+
 test("月租保留時段 17:30–隔天 08:00（跨午夜）", () => {
   assert.equal(inReserveWindow(hm(17, 29), "17:30", "08:00"), false);
   assert.equal(inReserveWindow(hm(17, 30), "17:30", "08:00"), true);
