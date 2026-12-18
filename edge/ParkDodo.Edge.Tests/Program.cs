@@ -176,11 +176,16 @@ Check("沒有顯示板設定（舊版雲端）時不顯示空位、不擋車", s
         && FindBytes(exPkt, System.Text.Encoding.BigEndianUnicode.GetBytes("謝謝光臨")) && FindBytes(exPkt, new byte[] { 3, 0, 2, 0 }));
     exLane.Tick();
     Check("出口：文字沒變不重送", exCam.Rs485Sent.Count == 1);
+    exState.Display!.Texts = new() { ["exit_idle"] = new[] { "請慢行", "", "" } };
+    exLane.Tick();
+    Check("出口：文字改了先取消舊字（改空白的行不留舊字）再送新字", exCam.Rs485Sent.Count == 3
+        && exCam.Rs485Sent[1][5] == ParkDodo.Edge.FkProtocol.FkPacketBuilder.CmdCancelTemp
+        && FindBytes(exCam.Rs485Sent[2], System.Text.Encoding.BigEndianUnicode.GetBytes("請慢行")));
     exState.Display!.Texts = new() { ["exit_idle"] = new[] { "", "", "" } };
     exLane.Tick();
-    Check("出口：改回全空白時取消系統的字", exCam.Rs485Sent.Count == 2 && exCam.Rs485Sent[1][5] == ParkDodo.Edge.FkProtocol.FkPacketBuilder.CmdCancelTemp);
+    Check("出口：改回全空白時取消系統的字", exCam.Rs485Sent.Count == 4 && exCam.Rs485Sent[3][5] == ParkDodo.Edge.FkProtocol.FkPacketBuilder.CmdCancelTemp);
     exLane.Tick();
-    Check("出口：全空白不重複取消", exCam.Rs485Sent.Count == 2);
+    Check("出口：全空白不重複取消", exCam.Rs485Sent.Count == 4);
 }
 
 // ---- 顯示板時鐘對時（0x10：年後兩位、月、日、時、分、秒）
