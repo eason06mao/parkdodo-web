@@ -2,7 +2,7 @@
 // 第 1 行是顯示板自己的時鐘，系統只控制第 2–4 行；空白＝不送，顯示板維持原本的字。
 // 工控機 edge/ParkDodo.Edge/Lanes/DisplayTexts.cs 使用同一套預設與規則。
 
-export type DisplayScene = "entry_idle" | "entry_car" | "entry_full" | "exit_paid" | "exit_unpaid" | "exit_no_record";
+export type DisplayScene = "entry_idle" | "entry_car" | "entry_full" | "exit_idle" | "exit_paid" | "exit_unpaid" | "exit_no_record";
 /** 第 2、3、4 行 */
 export type SceneLines = [string, string, string];
 export type DisplayTexts = Record<DisplayScene, SceneLines>;
@@ -11,6 +11,7 @@ export const DISPLAY_SCENES: { key: DisplayScene; label: string; hint: string }[
   { key: "entry_idle", label: "入口・沒車", hint: "平常一直顯示" },
   { key: "entry_car", label: "入口・車來", hint: "辨識到車牌、開閘時" },
   { key: "entry_full", label: "入口・滿位", hint: "臨停車位已滿、不開閘" },
+  { key: "exit_idle", label: "出口・沒車", hint: "平常一直顯示；全空白＝顯示板原本的字" },
   { key: "exit_paid", label: "出口・已繳費／月租", hint: "開閘放行時" },
   { key: "exit_unpaid", label: "出口・未繳費", hint: "要先掃碼付款" },
   { key: "exit_no_record", label: "出口・查無紀錄", hint: "找不到入場紀錄" },
@@ -20,6 +21,8 @@ export const DEFAULT_TEXTS: DisplayTexts = {
   entry_idle: ["空位 {剩餘}", "", ""],
   entry_car: ["{車牌}", "歡迎光臨", ""],
   entry_full: ["車位已滿", "", ""],
+  // 預設全空白：出口維持顯示板原本的字（與加這一列之前相同），業主在後台填了才會送
+  exit_idle: ["", "", ""],
   exit_paid: ["{車牌}", "一路順風", ""],
   exit_unpaid: ["請先繳費", "{金額} 元", ""],
   exit_no_record: ["查無紀錄", "請洽客服", ""],
