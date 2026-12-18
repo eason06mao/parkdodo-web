@@ -135,7 +135,7 @@ export interface TradeRecord {
 /**
  * Record API：查一筆訂單的交易紀錄（filters.time 最長 90 天；查最近 30 天）。
  * 有 TapPay 交易編號（rec_trade_id，扣款時回傳）就用它查，TapPay 文件建議 3D 交易這樣確認；沒有才用訂單編號。
- * 查不到時 TapPay 回 status 2「End of list」：這不是錯誤，回傳 0 筆（狀態視為 0）。
+ * TapPay 回 status 2「End of list」表示最後一頁（不是錯誤），照樣讀回傳的交易紀錄；真的查不到時紀錄是空的。
  */
 export async function queryByOrderNo(cfg: TappayConfig, orderNo: string, now = Date.now(), recTradeId?: string | null): Promise<{ status: number; msg: string; records: TradeRecord[] }> {
   // 時間範圍：最近 7 天到「現在」（毫秒）。結束時間不放未來時間：正式站實測帶未來時間時連交易編號都查不到。
@@ -157,7 +157,8 @@ export async function queryByOrderNo(cfg: TappayConfig, orderNo: string, now = D
       orderNo, by, status, msg: d.msg, total: list.length, matched: mine.length,
       sample: list.slice(0, 3).map((r) => ({ order_number: r.order_number, rec_trade_id: r.rec_trade_id, record_status: r.record_status })),
     }));
-    if (status === 2) return { status: 0, msg: "End of list", records: [] as TradeRecord[] };   // 查不到：不是錯誤
+    // status 2「End of list」＝已經是最後一頁，不是「查不到」：同一個回覆裡仍可能有這筆交易（12/19 正式站實測 total 1、record_status 0）
+    if (status === 2) return { status: 0, msg: "End of list", records: mine };
     return { status, msg: String(d.msg ?? ""), records: mine };
   };
   if (recTradeId) {
