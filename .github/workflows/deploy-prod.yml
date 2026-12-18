@@ -76,6 +76,7 @@ jobs:
           PAYUNI_INVOICE: ${{ vars.PROD_PAYUNI_INVOICE }}
           PAYMENT_PROVIDER: ${{ vars.PROD_PAYMENT_PROVIDER }}
           TAPPAY: ${{ vars.PROD_TAPPAY_SECRETS }}
+          AMEGO_SECRETS: ${{ vars.PROD_AMEGO_SECRETS }}
           TAPPAY_ENV: ${{ vars.PROD_TAPPAY_ENV || 'sandbox' }}
           TAPPAY_APP_ID: ${{ vars.PROD_TAPPAY_APP_ID }}
           TAPPAY_APP_KEY: ${{ vars.PROD_TAPPAY_APP_KEY }}
@@ -108,6 +109,8 @@ jobs:
           [ -n "$PUBLIC_BASE_URL" ] && ENVS="$ENVS@PUBLIC_BASE_URL=$PUBLIC_BASE_URL"
           # TapPay：執行過 scripts/gcp-tappay-secrets.sh 後設 TAPPAY_SECRETS=on；App ID／App Key／Merchant ID 是公開設定，放 Variables
           [ "$TAPPAY" = "on" ] && SECRETS="$SECRETS,TAPPAY_PARTNER_KEY=tappay-partner-key:latest"
+          # 光貿電子發票：執行過 scripts/gcp-amego-keys.sh 後設 PROD_AMEGO_SECRETS=on（沒設時，測試付款開在光貿測試公司、正式付款暫不開立）
+          [ "$(echo "$AMEGO_SECRETS" | tr -d " ")" = "on" ] && SECRETS="$SECRETS,AMEGO_KEYS=amego-keys:latest"
           # 後台個人帳號：執行過 scripts/gcp-auth-secret.sh 後設 PROD_AUTH_SECRETS=on；
           # 建好第一個管理員（/setup-admin）後再設 PROD_AUTH_ACCOUNTS=on，後台改用個人帳號＋兩步驟驗證登入
           [ "$(echo "$AUTH_SECRETS" | tr -d " ")" = "on" ] && SECRETS="$SECRETS,AUTH_SECRET=auth-secret:latest"

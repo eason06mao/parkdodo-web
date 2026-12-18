@@ -68,3 +68,12 @@
 - Record API 用 `order_number`＋時間區間查詢的回應格式。
 - 3D 導回網址帶回的參數。
 - TapPay 電子發票功能（後台有選單，費用與串接方式待業務說明）。
+
+
+## 電子發票（光貿，12/19）
+付款成功（TapPay 通知 → 反查確認 → 入帳）後，`src/lib/einvoice/issuer.ts` 立即向光貿 `/json/f0401` 開立；失敗由每分鐘的 `/api/cron/edge-offline` 重試（重試前先 `invoice_query` 用訂單編號查，避免重複開立），8 次後標記失敗。
+- TapPay **測試環境**的付款：一律開在光貿**測試公司**（統編 12345678，文件公開），不用金鑰、不用真字軌。測試後台 https://invoice.amego.tw/（test@amego.tw）可看到開出的發票。
+- TapPay **正式環境**：`bash scripts/gcp-amego-keys.sh parkdodo-prod-tw` 輸入兩站 App Key → GitHub Variables `PROD_AMEGO_SECRETS=on` → 部署。沒有金鑰的站先不開（留「待開立」）。
+- 光貿後台「公司資訊 › API 資訊 › 允許 IP」填 `35.185.169.211`（Cloud Run 固定對外 IP）。
+- 發票方式對應：手機條碼 3J0002；Email＝光貿會員載具 `amego`（並寄通知信）；捐贈 NPOBAN；統編＝B2B 分拆 5% 稅額＋寄 Email。
+- 緊急停用：環境變數 `AMEGO=off`。
