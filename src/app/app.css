@@ -10,3 +10,69 @@
 .pd-heat { display: grid; grid-template-columns: 40px repeat(24, minmax(0, 1fr)); gap: 4px; }
 .pd-heat-cell { height: 22px; border-radius: 4px; }
 .pd-split { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+
+/* ===== 車主繳費頁（12/18 改版，設計稿「車格多多繳費頁設計稿」） ===== */
+.pp { --pp-navy: #16252E; --pp-teal: #0F766E; --pp-teal-tint: #E6F2F0; --pp-yellow: #F5C451; --pp-bg: #F4F6F5; --pp-grey: #4A5A63; --pp-line: #E3E8EA; --pp-red: #B42318;
+  min-height: 100vh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; background: var(--pp-bg); color: var(--pp-navy);
+  font-family: "Noto Sans TC", system-ui, sans-serif; }
+.pp-num { font-family: "Space Grotesk", "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; }
+.pp-head { background: var(--pp-navy); color: #fff; display: flex; align-items: center; gap: 12px; padding: 14px 16px; min-height: 64px; }
+.pp-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--pp-teal); color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 700 19px "Space Grotesk", sans-serif; flex: none; overflow: hidden; }
+.pp-mark img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.pp-brand { display: flex; flex-direction: column; line-height: 1.15; }
+.pp-brand b { font-size: 18px; letter-spacing: 2px; }
+.pp-brand small { font: 500 9px "Space Grotesk", sans-serif; letter-spacing: 3px; color: #7FC4BC; }
+.pp-back { width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(255,255,255,.1); color: #fff; font-size: 20px; cursor: pointer; flex: none; }
+.pp-step { margin-left: auto; font: 500 13px "Space Grotesk", sans-serif; color: #7FC4BC; letter-spacing: 1px; }
+.pp-main { flex: 1; padding: 18px 16px 24px; display: flex; flex-direction: column; gap: 14px; }
+.pp-card { background: #fff; border-radius: 18px; padding: 20px; box-shadow: 0 1px 3px rgba(22,37,46,.06); }
+.pp-title { margin: 0; font-size: 22px; font-weight: 700; }
+.pp-sub { margin: 4px 0 0; color: var(--pp-grey); font-size: 14px; line-height: 1.6; }
+.pp-label { display: block; font-size: 13px; font-weight: 700; color: var(--pp-grey); margin-bottom: 6px; }
+.pp-input { width: 100%; box-sizing: border-box; height: 52px; border: 2px solid #D5DCDF; border-radius: 12px; padding: 0 14px; font-size: 17px; background: #F8FAFA; color: var(--pp-navy); font-family: inherit; }
+.pp-input:focus { outline: none; border-color: var(--pp-teal); background: #fff; }
+.pp-input--plate { height: 60px; font: 700 24px "Space Grotesk", "Noto Sans TC", sans-serif; text-align: center; letter-spacing: 3px; text-transform: uppercase; }
+.pp-btn { width: 100%; min-height: 54px; border-radius: 14px; border: 0; background: var(--pp-teal); color: #fff; font: 700 17px "Noto Sans TC", sans-serif; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.pp-btn:disabled { opacity: .55; cursor: default; }
+.pp-btn--ghost { background: #fff; color: var(--pp-navy); border: 2px solid #D5DCDF; }
+.pp-btn--link { background: none; color: var(--pp-teal); min-height: 44px; font-size: 15px; }
+.pp-h { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+.pp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pp-tile { background: var(--pp-bg); border-radius: 12px; padding: 12px 6px; text-align: center; }
+.pp-tile b { display: block; font: 700 18px "Space Grotesk", "Noto Sans TC", sans-serif; color: var(--pp-teal); }
+.pp-tile span { font-size: 12px; color: var(--pp-grey); }
+.pp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-chip { padding: 7px 12px; border-radius: 999px; background: var(--pp-bg); font-size: 13px; font-weight: 700; }
+.pp-chip--site { background: var(--pp-teal-tint); color: var(--pp-teal); font-size: 12px; padding: 4px 10px; }
+.pp-chip--timer { background: #FDECEA; color: var(--pp-red); font-size: 13px; padding: 6px 12px; display: inline-flex; gap: 6px; align-items: center; }
+.pp-err { margin: 0; color: var(--pp-red); font-size: 15px; line-height: 1.6; }
+.pp-car { display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 12px; border-radius: 18px; border: 2px solid var(--pp-line); background: #fff; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.pp-car:active { border-color: var(--pp-teal); }
+.pp-photo { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #2B3A42; object-fit: cover; display: flex; align-items: center; justify-content: center; color: #9AABB3; font-size: 14px; }
+.pp-car-row { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; }
+.pp-plate { font: 700 21px "Space Grotesk", "Noto Sans TC", sans-serif; letter-spacing: 2px; }
+.pp-pick { color: var(--pp-teal); font-weight: 700; font-size: 15px; }
+.pp-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 14px; }
+.pp-k { font-size: 13px; color: var(--pp-grey); }
+.pp-v { font: 700 17px "Space Grotesk", "Noto Sans TC", sans-serif; margin-top: 2px; }
+.pp-amount { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px dashed var(--pp-line); margin-top: 14px; padding-top: 12px; }
+.pp-amount b { font: 700 40px "Space Grotesk", sans-serif; color: var(--pp-teal); }
+.pp-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.pp-tab { height: 44px; border-radius: 12px; border: 2px solid #D5DCDF; background: #fff; color: var(--pp-navy); font: 700 13px "Noto Sans TC", sans-serif; cursor: pointer; padding: 0 2px; }
+.pp-tab[aria-pressed="true"] { background: var(--pp-teal); border-color: var(--pp-teal); color: #fff; }
+.pp-check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 14px; color: var(--pp-grey); }
+.pp-check input { width: 20px; height: 20px; accent-color: var(--pp-teal); }
+.pp-note { background: #FEF6E0; color: #7A5A0B; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.6; }
+.pp-fine { margin: 0; font-size: 12px; color: var(--pp-grey); line-height: 1.7; }
+.pp-foot { text-align: center; padding: 8px 16px 24px; font-size: 13px; color: var(--pp-grey); }
+.pp-foot a { color: var(--pp-teal); font-weight: 700; text-decoration: none; }
+.pp-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding-top: 8px; }
+.pp-badge { width: 84px; height: 84px; border-radius: 50%; background: var(--pp-teal); color: #fff; display: flex; align-items: center; justify-content: center; }
+.pp-badge--soft { background: var(--pp-teal-tint); color: var(--pp-teal); }
+.pp-big { text-align: center; }
+.pp-big b { display: block; font: 700 54px "Space Grotesk", sans-serif; line-height: 1.1; margin: 6px 0; }
+.pp-rows { padding: 6px 20px; }
+.pp-rows > div { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--pp-line); font-size: 15px; }
+.pp-rows > div:last-child { border-bottom: 0; }
+.pp-rows dt { color: var(--pp-grey); }
+.pp-rows dd { margin: 0; font-weight: 700; }

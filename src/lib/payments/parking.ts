@@ -62,39 +62,55 @@ export async function quoteByPlate(siteCode: string, rawPlate: string, now = new
   });
 }
 
+/** scope：要搜尋的場站代號。繳費頁共用入口（12/17 業主決定「不分南屯、沙鹿」）一次查所有自營站。 */
+export type SiteScope = string | string[];
+const scopeCodes = (s: SiteScope) => (Array.isArray(s) ? s : [s]);
+
+async function siteById(c: Pick<PoolClient, "query">, id: string): Promise<SiteRow> {
+  return (await c.query("SELECT id, org_id, code, name, invoice_seller_tax_id, invoice_seller_name FROM sites WHERE id = $1", [id])).rows[0];
+}
+
 /**
  * 繳費頁搜尋：完整車牌（可省略 -）直接報價；只打數字或車牌有辨識誤差時，回傳候選車讓車主選。
  * 候選只露出部分車牌，並以車牌＋車頭照片給車主確認。
+ * 完整車牌同時出現在兩個站（例如前一站的紀錄沒結束）時，也讓車主看照片選。
  */
-export async function searchByPlate(siteCode: string, input: string, now = new Date()): Promise<SearchResult> {
+export async function searchByPlate(scope: SiteScope, input: string, now = new Date()): Promise<SearchResult> {
   if (normalizeQuery(input).length < 3) throw new PayError("請輸入完整車牌，或車牌上的 4 個數字。", 422, "invalid_plate");
+  const codes = scopeCodes(scope);
   return tx(async (c) => {
-    const site = await siteByCode(c, siteCode);
+    if (codes.length === 1) await siteByCode(c, codes[0]);   // 單一站：站不存在要明確告知
     const rows = (await c.query(
-      `SELECT s.id, s.plate_no, s.entry_at, ${HAS_PHOTO_SQL} AS has_photo FROM parking_sessions s
-       WHERE s.site_id = $1 AND s.status IN ${OPEN_STATUSES}`, [site.id])).rows as { id: string; plate_no: string; entry_at: Date; has_photo: boolean }[];
-    const m = matchPlates(input, rows.map((r) => r.plate_no))!;
-    if (m.mode === "exact") return quoteSession(c, site, rows.find((r) => r.plate_no === m.plates[0])!.id, now);
-    if (m.plates.length === 0) {
+      `SELECT s.id, s.plate_no, s.entry_at, s.site_id, t.name AS site_name, ${HAS_PHOTO_SQL} AS has_photo
+         FROM parking_sessions s JOIN sites t ON t.id = s.site_id
+        WHERE t.code = ANY($1) AND s.status IN ${OPEN_STATUSES}`, [codes])).rows as
+      { id: string; plate_no: string; entry_at: Date; site_id: string; site_name: string; has_photo: boolean }[];
+    const m = matchPlates(input, [...new Set(rows.map((r) => r.plate_no))])!;
+    const hits = m.plates.flatMap((p) => rows.filter((r) => r.plate_no === p));
+    if (m.mode === "exact" && hits.length === 1) return quoteSession(c, await siteById(c, hits[0].site_id), hits[0].id, now);
+    if (hits.length === 0) {
       throw new PayError(m.mode === "digits"
         ? `找不到車牌有「${normalizeQuery(input)}」的車，請改輸入完整車牌，或按出口的對講機求助。`
         : "找不到這台車的入場紀錄，請確認車牌，或按出口的對講機求助。", 404, "no_session");
     }
-    if (m.plates.length > MAX_CANDIDATES) throw new PayError("符合的車太多，請輸入完整車牌。", 422, "too_many");
-    const candidates = m.plates.map((p) => rows.find((r) => r.plate_no === p)!).map((r) => {
+    if (hits.length > MAX_CANDIDATES) throw new PayError("符合的車太多，請輸入完整車牌。", 422, "too_many");
+    const candidates = hits.map((r) => {
       const entryAt = new Date(r.entry_at).toISOString();
       return { ref: r.id, plate: maskPlate(r.plate_no), entryAt, minutes: minutesBetween(entryAt, now), photo: r.has_photo ? photoUrl(r.id) : null };
     });
-    return { kind: "choose", siteName: site.name, mode: m.mode, candidates };
+    const names = [...new Set(hits.map((r) => r.site_name))];
+    return { kind: "choose", siteName: names.length === 1 ? names[0] : "", mode: m.mode === "exact" ? "fuzzy" : m.mode, candidates };
   });
 }
 
-/** 車主從候選中點選自己的車 */
-export async function quoteBySessionRef(siteCode: string, ref: string, now = new Date()): Promise<QuoteResult> {
+/** 車主從候選中點選自己的車（ref 必須是 scope 內的場站） */
+export async function quoteBySessionRef(scope: SiteScope, ref: string, now = new Date()): Promise<QuoteResult> {
   if (!UUID_RE.test(ref)) throw new PayError("找不到這台車，請重新查詢。", 404, "no_session");
   return tx(async (c) => {
-    const site = await siteByCode(c, siteCode);
-    return quoteSession(c, site, ref, now);
+    const r = (await c.query(
+      "SELECT t.id FROM parking_sessions s JOIN sites t ON t.id = s.site_id WHERE s.id = $1 AND t.code = ANY($2)", [ref, scopeCodes(scope)])).rows[0];
+    if (!r) throw new PayError("找不到這台車，請重新查詢。", 404, "no_session");
+    return quoteSession(c, await siteById(c, r.id), ref, now);
   });
 }
 
@@ -303,7 +319,7 @@ async function markPaid(c: PoolClient, o: Record<string, unknown>, p: Extract<Or
      company ? inv.taxId : null, company ? (inv.title || inv.taxId) : null,
      inv.kind === "member" ? "member" : inv.kind === "mobile" ? "mobile_barcode" : "none",
      inv.kind === "donate" ? inv.loveCode : null,
-     inv.kind === "donate" ? "donation" : company ? "email" : inv.kind === "paper" ? "paper_print" : "carrier",
+     inv.kind === "donate" ? "donation" : company || inv.kind === "email" ? "email" : inv.kind === "paper" ? "paper_print" : "carrier",
      p.amount, `inv-${o.order_no}`, o.member_id ?? null]);
 }
 
