@@ -15,6 +15,7 @@ public static class DisplayTexts
         ["entry_idle"] = new[] { "空位 {剩餘}", "", "" },
         ["entry_car"] = new[] { "{車牌}", "歡迎光臨", "" },
         ["entry_full"] = new[] { "車位已滿", "", "" },
+        ["exit_idle"] = new[] { "", "", "" },   // 全空白＝出口維持顯示板原本的字
         ["exit_paid"] = new[] { "{車牌}", "一路順風", "" },
         ["exit_unpaid"] = new[] { "請先繳費", "{金額} 元", "" },
         ["exit_no_record"] = new[] { "查無紀錄", "請洽客服", "" },
