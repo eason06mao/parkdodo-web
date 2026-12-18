@@ -160,6 +160,29 @@ idleLane.Tick();
 Check("入口：數字沒變不重送", idleCam.Rs485Sent.Count == 1);
 Check("沒有顯示板設定（舊版雲端）時不顯示空位、不擋車", st.FreeSpaces(DateTime.Now) is null);
 
+// ---- 出口平常顯示（後台「出口・沒車」）
+{
+    var exState = new LocalState();
+    exState.Apply(new EdgeConfig { Display = new DisplayConfig { TotalSpaces = 30 } });
+    var exCam = new SimCamera("OUT3");
+    var exLane = new LaneController(new LaneController.Context(settings, ob3, exState, () => null, "TST", () => { }),
+        new LaneConfig { Code = "OUT-3", Direction = "exit" }, exCam, new FkDisplay(exCam, 100), "cam-out3", 0, 1);
+    exLane.Tick();
+    Check("出口：預設全空白，不送字（維持顯示板原本的字）", exCam.Rs485Sent.Count == 0);
+    exState.Display!.Texts = new() { ["exit_idle"] = new[] { "", "謝謝光臨", "" } };
+    exLane.Tick();
+    var exPkt = exCam.Rs485Sent.LastOrDefault();
+    Check("出口：後台填字後送第 3 行、常駐", exCam.Rs485Sent.Count == 1 && exPkt is not null
+        && FindBytes(exPkt, System.Text.Encoding.BigEndianUnicode.GetBytes("謝謝光臨")) && FindBytes(exPkt, new byte[] { 3, 0, 2, 0 }));
+    exLane.Tick();
+    Check("出口：文字沒變不重送", exCam.Rs485Sent.Count == 1);
+    exState.Display!.Texts = new() { ["exit_idle"] = new[] { "", "", "" } };
+    exLane.Tick();
+    Check("出口：改回全空白時取消系統的字", exCam.Rs485Sent.Count == 2 && exCam.Rs485Sent[1][5] == ParkDodo.Edge.FkProtocol.FkPacketBuilder.CmdCancelTemp);
+    exLane.Tick();
+    Check("出口：全空白不重複取消", exCam.Rs485Sent.Count == 2);
+}
+
 // ---- 顯示板時鐘對時（0x10：年後兩位、月、日、時、分、秒）
 {
     var tp = new ParkDodo.Edge.FkProtocol.FkPacketBuilder(100).SetTime(new DateTime(2026, 12, 18, 13, 22, 5));
