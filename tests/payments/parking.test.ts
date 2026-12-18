@@ -117,6 +117,42 @@ test("報價 → 建立訂單 → NotifyURL 入帳 → 出口放行", { skip }, 
   assert.equal(inv[0].buyer_tax_id, "10000004");
   assert.equal(inv[0].delivery, "email");
 
+  // 光貿開立：TapPay 測試環境的付款 → 開在光貿測試公司；第一次失敗留待重試，重試前先用訂單編號查詢，不重複開立
+  {
+    const p = await db();
+    const { issueInvoices } = await import("../../src/lib/einvoice/issuer");
+    const acc = (await p.query(
+      `INSERT INTO payment_provider_accounts (owner_org_id, provider, environment, merchant_no, credentials_ref, status)
+       SELECT org_id, 'tappay', 'sandbox', 'TEST-EINV', 'test', 'active' FROM payment_orders WHERE order_no = $1
+       ON CONFLICT (provider, environment, merchant_no) DO UPDATE SET status = 'active' RETURNING id`, [co.orderNo])).rows[0].id;
+    await p.query("UPDATE payment_orders SET provider_account_id = $2 WHERE order_no = $1", [co.orderNo, acc]);
+    const calls: { path: string; data: Record<string, unknown>; invoice: string }[] = [];
+    let mode = "fail";
+    const fake = (async (url: string, init: RequestInit) => {
+      const f = new URLSearchParams(String(init.body));
+      calls.push({ path: new URL(url).pathname, data: JSON.parse(f.get("data")!), invoice: f.get("invoice")! });
+      if (mode === "fail") return new Response(JSON.stringify({ code: 9, msg: "測試錯誤" }));
+      return new Response(JSON.stringify({ code: 0, msg: "", data: { invoice_number: "TT00000001", random_number: "1234" } }));
+    }) as unknown as typeof fetch;
+    const r1 = await issueInvoices({ orderNo: co.orderNo }, fake);
+    assert.deepEqual(r1, { issued: 0, failed: 0, waiting: 0 });
+    assert.equal(calls[0].path, "/json/f0401");
+    assert.equal(calls[0].invoice, "12345678", "測試付款開在光貿測試公司");
+    assert.equal(calls[0].data.BuyerIdentifier, "10000004");
+    let row = (await p.query("SELECT status, retry_count, last_error FROM invoice_records WHERE idempotency_key = $1", [`inv-${co.orderNo}`])).rows[0];
+    assert.equal(row.status, "pending");
+    assert.equal(row.retry_count, 1);
+    assert.match(row.last_error, /測試錯誤/);
+    mode = "ok";
+    const r2 = await issueInvoices({ orderNo: co.orderNo }, fake);
+    assert.equal(r2.issued, 1);
+    assert.equal(calls[1].path, "/json/invoice_query", "重試先查詢");
+    assert.equal(calls.length, 2, "查到已開立就不再開");
+    row = (await p.query("SELECT status, invoice_no, vendor_env FROM invoice_records WHERE idempotency_key = $1", [`inv-${co.orderNo}`])).rows[0];
+    assert.deepEqual(row, { status: "issued", invoice_no: "TT00000001", vendor_env: "test" });
+    await p.query("UPDATE invoice_records SET invoice_no = NULL WHERE idempotency_key = $1", [`inv-${co.orderNo}`]);   // 測試資料不佔號
+  }
+
   // 已付款後再查：不用再付
   const again = await pay.quoteByPlate("TXG001", plate);
   assert.equal(again.kind, "paid");

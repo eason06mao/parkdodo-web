@@ -17,7 +17,7 @@
     "test:tappay": "tsx --test tests/tappay/client.test.ts",
     "test:accounts": "tsx --test tests/accounts/accounts.test.ts",
     "payuni:check": "tsx scripts/payuni-check.ts",
-    "test:invoice": "tsx --test tests/invoice/invoice.test.ts",
+    "test:invoice": "tsx --test tests/invoice/invoice.test.ts tests/invoice/amego.test.ts",
     "test:billing": "tsx --test tests/billing/fee.test.ts",
     "test:roles": "tsx --test tests/roles/roles.test.ts",
     "test:edge": "tsx --test tests/edge/edge.test.ts",

@@ -11,6 +11,7 @@ import type { PoolClient } from "pg";
 import { exitCheck, planAt, quote } from "../billing/fee";
 import { pool, tx } from "../db";
 import { currentSchedule, displayPlate, normalizePlate } from "../edge/service";
+import { issueInvoices } from "../einvoice/issuer";
 import type { InvoiceChoice } from "../invoice";
 import { MAX_CANDIDATES, maskPlate, matchPlates, normalizeQuery } from "./plateSearch";
 import { maskPayuniRaw } from "./payuni/provider";
@@ -264,6 +265,13 @@ async function providerAccount(c: PoolClient, site: SiteRow, provider: PaymentPr
 
 /** 依付款結果更新訂單（金流背景通知或交易查詢）。重複通知只處理一次。 */
 export async function applyOutcome(orderNo: string, outcome: OrderOutcome, source: "webhook" | "query", raw: Record<string, unknown>) {
+  const r = await applyOutcomeTx(orderNo, outcome, source, raw);
+  // 付款成功：馬上開電子發票（失敗不影響付款結果，每分鐘排程會再試）
+  if (r.status === "paid" && !r.duplicate) await issueInvoices({ orderNo }).catch((e) => console.error("[einvoice]", orderNo, e));
+  return r;
+}
+
+function applyOutcomeTx(orderNo: string, outcome: OrderOutcome, source: "webhook" | "query", raw: Record<string, unknown>) {
   return tx(async (c) => {
     const o = (await c.query("SELECT * FROM payment_orders WHERE order_no = $1 FOR UPDATE", [orderNo])).rows[0];
     if (!o) throw new PayError("訂單不存在。", 404, "order_not_found");
@@ -307,7 +315,7 @@ async function markPaid(c: PoolClient, o: Record<string, unknown>, p: Extract<Or
     await c.query("UPDATE edge_gateways SET config_version = config_version + 1 WHERE site_id = $1 AND status <> 'retired'", [s.site_id]);
   }
 
-  // 待開立發票（開立主體＝該站統編；實際開立由加值中心串接處理）
+  // 待開立發票（開立主體＝該站統編；TapPay 付款由 einvoice/issuer 向光貿開立）
   const site = (await c.query("SELECT org_id, invoice_seller_tax_id, invoice_seller_name FROM sites WHERE id = $1", [s.site_id])).rows[0];
   const inv = (o.invoice_request ?? { kind: "member" }) as InvoiceChoice;
   const company = inv.kind === "company";
