@@ -17,6 +17,7 @@ namespace ParkDodo.Edge.FkProtocol;
 public sealed class FkPacketBuilder
 {
     public const byte CmdQueryVersion = 0x02;   // 唯一會回應的指令，可當心跳
+    public const byte CmdSetTime      = 0x10;   // 設定日期時間（顯示板第 1 行時鐘；不是參數類指令）
     public const byte CmdCancelTemp   = 0x21;   // 取消臨時顯示
     public const byte CmdPlayVoice    = 0x22;   // 播放語音（立即中斷前一段）
     public const byte CmdShowQrCode   = 0x28;   // 顯示 QR Code（文件未列，取自 Demo 工具）
@@ -42,6 +43,16 @@ public sealed class FkPacketBuilder
 
     /// <summary>查詢版本（心跳）。</summary>
     public byte[] QueryVersion() => Build(CmdQueryVersion, Array.Empty<byte>());
+
+    /// <summary>
+    /// 設定顯示卡時鐘（0x10）：年（後兩位）、月、日、時、分、秒共 6 bytes。
+    /// 協定文件寫「16 進制格式」，預設直接用數值（例 2026 → 0x1A）；bcd=true 改用 BCD（2026 → 0x26），供現場比對。
+    /// </summary>
+    public byte[] SetTime(DateTime t, bool bcd = false)
+    {
+        byte V(int n) => bcd ? (byte)(n / 10 * 16 + n % 10) : (byte)n;
+        return Build(CmdSetTime, new[] { V(t.Year % 100), V(t.Month), V(t.Day), V(t.Hour), V(t.Minute), V(t.Second) });
+    }
 
     /// <summary>播放語音編號（0–255，對應已燒錄的 WAV）；可一次排多段。</summary>
     public byte[] PlayVoice(params byte[] voiceIds)
