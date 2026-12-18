@@ -32,7 +32,8 @@
 | `PAYMENT_PROVIDER` | GitHub Variables | `tappay` 才會改用 TapPay；沒設定＝統一金流 |
 
 **伺服器 IP 綁定（必要）**：TapPay 後台「開發人員內容／系統設定／後台 IP 限制」要填 Cloud Run 的固定對外 IP（測試、正式分開），
-否則 Pay by Prime 回 4／10002「IP mismatch」。固定 IP 需另外設定（Cloud NAT）。
+否則 Pay by Prime 回 4／10002「IP mismatch」。固定 IP 用 `scripts/gcp-static-egress.sh`（Cloud NAT）：
+先 `bash scripts/gcp-static-egress.sh parkdodo-prod-tw check`（只讀取），再 `... apply`，畫面印出的 IP 填 `<IP>/32`（IPv6 不用填）。
 
 ## Apple Pay／Google Pay（手機錢包）
 車主按一下、用指紋或臉部確認就付完，不用輸入卡號、不走簡訊 3D 驗證。錢一樣走信用卡收單銀行，用同一個 Pay by Prime 扣款。
