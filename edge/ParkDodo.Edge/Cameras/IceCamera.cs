@@ -103,7 +103,8 @@ public sealed class IceCamera : ILaneCamera
             var at = capTime > 1_600_000_000 ? DateTimeOffset.FromUnixTimeSeconds(capTime).ToOffset(TimeSpan.FromHours(8)) : DateTimeOffset.Now;
             var plateJpeg = Copy(platePic, plateLen);
             var fullJpeg = Copy(fullPic, fullLen);
-            ThreadPool.QueueUserWorkItem(_ => PlateRead?.Invoke(new PlateRead(plate, conf, at, plateJpeg, fullJpeg, falsePlate)));
+            int[]? rect = right > left && bottom > top && left >= 0 && top >= 0 ? new int[] { left, top, right, bottom } : null;
+            ThreadPool.QueueUserWorkItem(_ => PlateRead?.Invoke(new PlateRead(plate, conf, at, plateJpeg, fullJpeg, falsePlate, rect)));
         }
         catch (Exception e) { Log.Error($"相機 {Name} 車牌資料解析失敗", e); }
     }

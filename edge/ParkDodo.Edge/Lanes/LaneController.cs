@@ -82,7 +82,10 @@ public sealed class LaneController : IDisposable
 
         // 入口滿位：臨停車不開閘（月租車、已在場內的車照常進場）
         var full = !IsExit && IsFullFor(plate);
-        var ev = NewEvent("plate_read", r.At, plate, r.Confidence, payload: full ? new() { ["refused"] = "full" } : null);
+        var payload = new Dictionary<string, object?>();
+        if (full) payload["refused"] = "full";
+        if (r.PlateRect is { Length: 4 } rect) payload["plateRect"] = rect;   // 雲端裁「車牌＋車頭」認車照用
+        var ev = NewEvent("plate_read", r.At, plate, r.Confidence, payload: payload.Count > 0 ? payload : null);
         _ctx.Outbox.Add(ev, r.PlateJpeg, r.FullJpeg);   // 先存本機，斷電也不會遺失
 
         if (full)
