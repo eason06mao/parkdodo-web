@@ -326,16 +326,17 @@ public sealed class LaneController : IDisposable
         var sig = string.Join("|", lines);
         var blank = lines.All(string.IsNullOrWhiteSpace);
         var now = DateTimeOffset.Now;
-        bool wasMine;
+        bool clearFirst;
         lock (_lock)
         {
             if (now < _busyUntil) return;
             if (sig == _idleShown && (blank || now - _idleAt < TimeSpan.FromMinutes(5))) return;
-            wasMine = _idleShown is not null && _idleShown.Replace("|", "").Trim() != "";
+            // 文字改了：先取消之前送的字（常駐），否則改成空白的那一行會一直留著舊字
+            clearFirst = _idleShown is not null && sig != _idleShown && _idleShown.Replace("|", "").Trim() != "";
             _idleShown = sig; _idleAt = now;
         }
-        if (blank) { if (wasMine) _display.Clear(); return; }
-        _display.Lines(lines, seconds: 0, color: 2);
+        if (clearFirst) _display.Clear();
+        if (!blank) _display.Lines(lines, seconds: 0, color: 2);
     }
 
     internal string[] ExitIdleLines() =>
