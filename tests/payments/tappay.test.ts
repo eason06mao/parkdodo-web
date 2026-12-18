@@ -26,13 +26,12 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     return Response.json({ status: 0, msg: "Success", rec_trade_id: "DOK1", order_number: body.order_number, amount: body.amount, acquirer: "TW_CTBC", card_info: { last_four: "4242" } });
   }
   if (u.endsWith("/transaction/query")) {
-    // 跟真的 TapPay 一樣：查不到回 status 2「End of list」；可用 rec_trade_id 或 order_number 查
+    // 跟真的 TapPay 一樣：只有一頁時回 status 2「End of list」，查得到也一樣（12/19 正式站實測）；可用 rec_trade_id 或 order_number 查
     const f = body.filters;
     const list = f.rec_trade_id
       ? Object.values(records).flat().filter((r) => (r as { rec_trade_id: string }).rec_trade_id === f.rec_trade_id)
       : records[f.order_number] ?? [];
-    if (!list.length) return Response.json({ status: 2, msg: "End of list" });
-    return Response.json({ status: 0, msg: "Success", trade_records: list });
+    return Response.json({ status: 2, msg: "End of list", trade_records: list });
   }
   return Response.json({ status: 915, msg: "?" });
 }) as typeof fetch;
