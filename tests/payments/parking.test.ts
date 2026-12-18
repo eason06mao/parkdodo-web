@@ -233,4 +233,15 @@ test("繳費頁搜尋：省略 -、只打數字選車、辨識混淆", { skip },
 
   await assert.rejects(() => pay.quoteBySessionRef("TXG002", sid), /找不到這台車/, "別的場站不能用這個 ref");
   await assert.rejects(() => pay.searchByPlate("TXG001", "12"), /4 個數字/);
+
+  // 共用入口（不分站）：一次查兩站，車主不用選停車場
+  const both = ["TXG001", "TXG002"];
+  const anySite = await pay.searchByPlate(both, plate4);
+  assert.equal(anySite.kind, "pay");
+  if (anySite.kind === "pay") assert.equal(anySite.siteName, "台中南屯停車場");
+  const anyDigits = await pay.searchByPlate(both, digits);
+  assert.equal(anyDigits.kind, "choose");
+  const anyRef = await pay.quoteBySessionRef(both, sid);
+  assert.equal(anyRef.kind, "pay");
+  await assert.rejects(() => pay.searchByPlate("TXG002", plate4), /找不到/, "只查沙鹿時找不到南屯的車");
 });

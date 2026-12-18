@@ -6,6 +6,7 @@ export type InvoiceChoice =
   | { kind: "mobile"; barcode: string }                  // 手機條碼載具
   | { kind: "donate"; loveCode: string }                 // 捐贈（愛心碼）
   | { kind: "company"; taxId: string; title: string; email: string } // 公司統一編號（B2B，寄 Email）
+  | { kind: "email"; email: string }                     // 不用載具，電子發票寄到 Email（12/18 繳費頁改版；光貿開立方式待確認）
   | { kind: "paper" };                                   // 紙本證明聯：僅 Kiosk，手機端預留未啟用
 
 export const INVOICE_LABELS: Record<InvoiceChoice["kind"], string> = {
@@ -13,6 +14,7 @@ export const INVOICE_LABELS: Record<InvoiceChoice["kind"], string> = {
   mobile: "存入手機條碼",
   donate: "捐贈發票",
   company: "公司報帳（統一編號）",
+  email: "寄到 Email",
   paper: "列印紙本",
 };
 
@@ -49,6 +51,7 @@ export function validateInvoice(c: InvoiceChoice, opts: { paperEnabled: boolean 
       if (!isTaxId(c.taxId)) return "統一編號格式不正確，請確認 8 位數字。";
       if (!isEmail(c.email)) return "請填寫正確的 Email，電子發票會寄到這裡。";
       return null;
+    case "email": return isEmail(c.email) ? null : "請填寫正確的 Email，電子發票會寄到這裡。";
     case "paper": return opts.paperEnabled ? null : "此站目前沒有繳費機，無法列印紙本發票。";
   }
 }
