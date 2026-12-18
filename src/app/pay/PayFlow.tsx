@@ -247,7 +247,7 @@ export function PayFlow({ logoUrl, banner, methodNames, providerLabel, providerN
             </button>
           ))}
           {error && <p role="alert" className="pp-err">{error}</p>}
-          <p className="pp-fine" style={{ textAlign: "center" }}>為保護隱私，只顯示車頭照片與部分車牌</p>
+          <p className="pp-fine" style={{ textAlign: "center" }}>照片是入場時拍的，請認您的車</p>
           <button type="button" className="pp-btn pp-btn--ghost" onClick={restart}>都不是，重新輸入完整車牌</button>
         </section>
       )}
@@ -347,5 +347,5 @@ function CarPhoto({ src }: { src: string | null }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) return <span className="pp-photo">沒有照片</span>;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className="pp-photo" src={src} alt="入場時拍的車頭與車牌" onError={() => setFailed(true)} />;
+  return <img className="pp-photo" src={src} alt="入場時拍的照片" onError={() => setFailed(true)} />;
 }

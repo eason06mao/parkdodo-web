@@ -38,7 +38,7 @@ const OPEN_STATUSES = "('open','paid','exiting','exception')";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const photoUrl = (sessionId: string) => `/api/pay/photo?s=${sessionId}`;
 // 照片：入場事件有「車牌＋車頭」或車牌特寫才算有照片
-const HAS_PHOTO_SQL = `EXISTS (SELECT 1 FROM event_images i WHERE i.event_uid = s.entry_event_uid AND i.kind IN ('front','plate'))`;
+const HAS_PHOTO_SQL = `EXISTS (SELECT 1 FROM event_images i WHERE i.event_uid = s.entry_event_uid AND i.kind IN ('full','front','plate'))`;
 
 interface SiteRow { id: string; org_id: string; code: string; name: string; invoice_seller_tax_id: string | null; invoice_seller_name: string | null }
 
