@@ -25,8 +25,8 @@ interface TPDirectLike {
     setupGooglePayButton(cfg: { el: string | HTMLElement; color: string; type: string; getPrimeCallback: (err: unknown, prime: string) => void }): void;
   };
   /** 電子支付：取得 prime → 伺服器回 payment_url → redirect 到 App／付款頁 */
-  linePay?: { getPrime(cb: (err: unknown, r: { prime?: string } | null) => void): void };
-  jkoPay?: { getPrime(cb: (err: unknown, r: { prime?: string } | null) => void): void };
+  linePay?: { getPrime(cb: (err: unknown, r: { prime?: string; status?: number; msg?: string } | null) => void): void };
+  jkoPay?: { getPrime(cb: (err: unknown, r: { prime?: string; status?: number; msg?: string } | null) => void): void };
   redirect?(url: string): void;
 }
 declare global { interface Window { TPDirect?: TPDirectLike; ApplePaySession?: unknown } }
@@ -201,7 +201,15 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel }: {
     if (!api || busy) return;
     setBusy(true); setError("");
     api.getPrime((err, r) => {
-      if (err || !r?.prime) { setBusy(false); setError(`${method === "linepay" ? "LINE Pay" : "街口支付"}暫時無法使用，請改用其他付款方式。`); return; }
+      if (err || !r?.prime) {
+        // 把 TapPay 的錯誤代碼顯示出來，方便客服／工程排查（例：-2 網域未登記、APP_KEY 錯誤…）
+        const e = (err ?? r ?? {}) as { status?: number; msg?: string; message?: string };
+        const code = [e.status, e.msg ?? e.message].filter((x) => x !== undefined && x !== "").join("：");
+        console.error("[tappay getPrime]", method, err, r);
+        setBusy(false);
+        setError(`${method === "linepay" ? "LINE Pay" : "街口支付"}暫時無法使用，請改用其他付款方式。${code ? `（${code}）` : ""}`);
+        return;
+      }
       charge.current(r.prime, method);
     });
   };
