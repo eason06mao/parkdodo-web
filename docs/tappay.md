@@ -86,3 +86,4 @@ TapPay 通知 `/api/payments/tappay/notify` → 一律查詢 Record API 確認�
 - `PROD_TAPPAY_WALLETS` 加上 `linepay`、`jkopay`（例：`linepay,jkopay`）
 - `PROD_TAPPAY_MERCHANT_ID_LINEPAY`、`PROD_TAPPAY_MERCHANT_ID_JKOPAY`：TapPay 後台該支付的 Merchant ID（測試／正式環境不同）
 - 兩個都設了才會出現按鈕；改完「部署正式站」。
+- **測試環境預設**（12/20）：`PROD_TAPPAY_ENV` 是 sandbox（或沒設）且沒設上面 Variables 時，部署自動用 `linepay,jkopay` 與 TapPay 測試商家 `62171653_LINEPAY`、`62171653_JKOPAY`。切正式環境後一定要設正式的 Merchant ID。

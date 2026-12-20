@@ -85,13 +85,14 @@ jobs:
           TAPPAY_3DS: ${{ vars.PROD_TAPPAY_3DS }}
           AUTH_SECRETS: ${{ vars.PROD_AUTH_SECRETS }}
           AUTH_ACCOUNTS: ${{ vars.PROD_AUTH_ACCOUNTS }}
-          TAPPAY_WALLETS: ${{ vars.PROD_TAPPAY_WALLETS }}
+          # 測試環境（sandbox）沒設 Variables 時：預設開 LINE Pay、街口，用 TapPay 給的測試商家（商家代號是公開資訊）
+          TAPPAY_WALLETS: ${{ vars.PROD_TAPPAY_WALLETS || ((vars.PROD_TAPPAY_ENV || 'sandbox') == 'sandbox' && 'linepay,jkopay' || '') }}
           TAPPAY_APPLE_MERCHANT_ID: ${{ vars.PROD_TAPPAY_APPLE_MERCHANT_ID }}
           TAPPAY_GOOGLE_MERCHANT_ID: ${{ vars.PROD_TAPPAY_GOOGLE_MERCHANT_ID }}
           TAPPAY_MERCHANT_ID_APPLEPAY: ${{ vars.PROD_TAPPAY_MERCHANT_ID_APPLEPAY }}
           TAPPAY_MERCHANT_ID_GOOGLEPAY: ${{ vars.PROD_TAPPAY_MERCHANT_ID_GOOGLEPAY }}
-          TAPPAY_MERCHANT_ID_LINEPAY: ${{ vars.PROD_TAPPAY_MERCHANT_ID_LINEPAY }}
-          TAPPAY_MERCHANT_ID_JKOPAY: ${{ vars.PROD_TAPPAY_MERCHANT_ID_JKOPAY }}
+          TAPPAY_MERCHANT_ID_LINEPAY: ${{ vars.PROD_TAPPAY_MERCHANT_ID_LINEPAY || ((vars.PROD_TAPPAY_ENV || 'sandbox') == 'sandbox' && '62171653_LINEPAY' || '') }}
+          TAPPAY_MERCHANT_ID_JKOPAY: ${{ vars.PROD_TAPPAY_MERCHANT_ID_JKOPAY || ((vars.PROD_TAPPAY_ENV || 'sandbox') == 'sandbox' && '62171653_JKOPAY' || '') }}
           ALERTS: ${{ vars.PROD_ALERTS }}
           PUBLIC_BASE_URL: ${{ vars.PROD_PUBLIC_BASE_URL }}
         run: |
