@@ -7,7 +7,7 @@
 import { pool, tx } from "../../db";
 import { displayPlate } from "../../edge/service";
 import { applyOutcome, PayError } from "../parking";
-import { friendlyError, loadTappayConfig, loadWalletConfig, maskTappayRaw, merchantFor, METHOD_LABEL, payByPrime, type TappayMethod } from "./client";
+import { friendlyError, loadTappayConfig, loadWalletConfig, maskTappayRaw, merchantFor, METHOD_LABEL, payByPrime, REDIRECT_METHODS, type TappayMethod } from "./client";
 import { tappayProvider } from "./provider";
 
 /** 這些狀態碼代表「不確定有沒有扣到款」，不可判定失敗 */
@@ -24,7 +24,8 @@ export async function chargeOrder(a: { orderNo: string; prime: string; origin: s
   if (!/^PD[A-Z0-9]{8,23}$/.test(a.orderNo)) throw new PayError("訂單不存在，請重新查詢。", 404, "order_not_found");
   if (!a.prime || a.prime.length > 200) throw new PayError("卡片資料不完整，請重新輸入。", 422, "invalid_prime");
   const wallets = loadWalletConfig(process.env);
-  if ((method === "applepay" && !wallets.applePay) || (method === "googlepay" && !wallets.googlePay)) {
+  if ((method === "applepay" && !wallets.applePay) || (method === "googlepay" && !wallets.googlePay)
+    || (method === "linepay" && !wallets.linePay) || (method === "jkopay" && !wallets.jkoPay)) {
     throw new PayError(`${METHOD_LABEL[method]} 尚未開通，請改用信用卡。`, 422, "method_not_enabled");
   }
 
@@ -54,13 +55,15 @@ export async function chargeOrder(a: { orderNo: string; prime: string; origin: s
   // 付款方式是瀏覽器說的，不能盡信：有人可能拿一般卡片的 prime 標成 Apple Pay，想跳過 3D 驗證。
   // 所以只有「錢包專用的 TapPay 商家」（TapPay 端只收該錢包，一般卡片會被拒）才不走 3D；
   // 錢包和信用卡共用商家時，照信用卡的 3D 規定，付款方式也先記「信用卡」，之後以 TapPay 查詢結果為準。
+  const redirect = REDIRECT_METHODS.has(method);   // LINE Pay／街口：跳到 App 付款，結果以通知＋查詢為準
   const dedicated = method !== "card" && merchantFor(cfg, method) !== cfg.merchantId;
+  if (redirect && !dedicated) throw new PayError(`${METHOD_LABEL[method]} 尚未開通，請改用信用卡。`, 422, "method_not_enabled");
   const walletMerchant = dedicated ? merchantFor(cfg, method) : null;
   const amount = Number(o.amount);
   let res;
   try {
     res = await payByPrime(cfg, {
-      prime: a.prime, orderNo: o.order_no, amount, merchantId: walletMerchant ?? cfg.merchantId, skip3DS: !!walletMerchant,
+      prime: a.prime, orderNo: o.order_no, amount, merchantId: walletMerchant ?? cfg.merchantId, skip3DS: !!walletMerchant, redirect,
       details: `${o.name} 停車費 ${displayPlate(o.plate_no ?? "")}`,
       cardholder: { phone_number: "", name: displayPlate(o.plate_no ?? "") || "停車車主", email: CARDHOLDER_EMAIL },
       frontendRedirectUrl: `${a.origin}/api/payments/tappay/return?order=${o.order_no}`,
@@ -81,8 +84,14 @@ export async function chargeOrder(a: { orderNo: string; prime: string; origin: s
   }
 
   if (res.status === 0 && res.paymentUrl) {
-    // 3D 驗證：訂單維持 pending，等 Backend Notify／查詢
+    // 3D 驗證／LINE Pay／街口：訂單維持 pending，等 Backend Notify／查詢
     return { next: "redirect", orderNo: o.order_no, url: res.paymentUrl };
+  }
+  if (res.status === 0 && redirect) {
+    // 電子支付應該回 payment_url；沒有就不能當成已付款，交給查詢確認
+    console.warn("[tappay charge] 電子支付沒有 payment_url，改由查詢確認", o.order_no);
+    await pool().query("UPDATE payment_orders SET status = 'unknown', updated_at = now() WHERE id = $1 AND status = 'pending'", [o.id]);
+    return { next: "result", orderNo: o.order_no };
   }
   if (res.status === 0) {
     if (res.amount !== null && res.amount !== amount) {

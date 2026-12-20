@@ -77,3 +77,12 @@
 - 光貿後台「公司資訊 › API 資訊 › 允許 IP」填 `35.185.169.211`（Cloud Run 固定對外 IP）。
 - 發票方式對應：手機條碼 3J0002；Email＝光貿會員載具 `amego`（並寄通知信）；捐贈 NPOBAN；統編＝B2B 分拆 5% 稅額＋寄 Email。
 - 緊急停用：環境變數 `AMEGO=off`。
+
+## LINE Pay、街口（12/20）
+跳到 App 付款再回來：前端 `TPDirect.linePay／jkoPay.getPrime()` → `/api/pay/tappay/charge`（method=linepay／jkopay）→
+Pay by Prime 帶 `result_url`、用**專用商家** → 回 `payment_url` → `TPDirect.redirect()` 開 App → 付完回 `/api/payments/tappay/return`，
+TapPay 通知 `/api/payments/tappay/notify` → 一律查詢 Record API 確認才入帳（付款方式記 LINE Pay／街口支付）。
+**開通方式（GitHub Variables，正式站）**：
+- `PROD_TAPPAY_WALLETS` 加上 `linepay`、`jkopay`（例：`linepay,jkopay`）
+- `PROD_TAPPAY_MERCHANT_ID_LINEPAY`、`PROD_TAPPAY_MERCHANT_ID_JKOPAY`：TapPay 後台該支付的 Merchant ID（測試／正式環境不同）
+- 兩個都設了才會出現按鈕；改完「部署正式站」。

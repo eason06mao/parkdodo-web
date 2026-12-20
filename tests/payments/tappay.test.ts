@@ -22,6 +22,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const p = String(body.prime);
     if (p === "prime_decline") return Response.json({ status: 10003, msg: "Card Error", order_number: body.order_number });
     if (p === "prime_timeout") return Response.json({ status: 10004, msg: "Bank timeout", order_number: body.order_number });
+    if (p === "prime_app") return Response.json({ status: 0, msg: "Success", rec_trade_id: "DAPP", order_number: body.order_number, amount: body.amount, payment_url: "https://sandbox-redirect.tappaysdk.com/app/xyz" });
     if (p === "prime_3ds") return Response.json({ status: 0, msg: "Success", rec_trade_id: "D3DS", order_number: body.order_number, amount: body.amount, payment_url: "https://sandbox.tappaysdk.com/3ds/xyz" });
     return Response.json({ status: 0, msg: "Success", rec_trade_id: "DOK1", order_number: body.order_number, amount: body.amount, acquirer: "TW_CTBC", card_info: { last_four: "4242" } });
   }
@@ -217,5 +218,42 @@ test("錢包和信用卡共用商家：照信用卡的 3D 規定（不能把一�
     assert.equal(sent.body.merchant_id, "62171653_CTBC");
   } finally {
     for (const k of ["TAPPAY_WALLETS", "TAPPAY_APPLE_MERCHANT_ID"]) delete process.env[k];
+  }
+});
+
+test("LINE Pay／街口：要有專用商家；帶 result_url、不走 3D，導到 App；通知後查詢入帳並記付款方式", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { chargeOrder, handleNotify } = await import("../../src/lib/payments/tappay/charge");
+  const { loadWalletConfig } = await import("../../src/lib/payments/tappay/client");
+  const plate = `TPL${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`;
+  plates.push(plate);
+  const { co, amount } = await newOrder(plate);
+  // 只開了 TAPPAY_WALLETS、沒設專用商家：不顯示、也不能付
+  process.env.TAPPAY_WALLETS = "linepay,jkopay";
+  assert.equal(loadWalletConfig(process.env).linePay, undefined);
+  await assert.rejects(chargeOrder({ orderNo: co.orderNo, prime: "prime_app", origin: "https://pay.example", method: "linepay" }), /尚未開通/);
+  Object.assign(process.env, { TAPPAY_MERCHANT_ID_LINEPAY: "62171653_LINEPAY", TAPPAY_MERCHANT_ID_JKOPAY: "62171653_JKOPAY" });
+  try {
+    const w = loadWalletConfig(process.env);
+    assert.equal(w.linePay, true);
+    assert.equal(w.jkoPay, true);
+    const r = await chargeOrder({ orderNo: co.orderNo, prime: "prime_app", origin: "https://pay.example", method: "linepay" });
+    assert.deepEqual(r, { next: "redirect", orderNo: co.orderNo, url: "https://sandbox-redirect.tappaysdk.com/app/xyz" });
+    const sent = calls.filter((c) => c.path.endsWith("/payment/pay-by-prime")).at(-1)!;
+    assert.equal(sent.body.merchant_id, "62171653_LINEPAY");
+    assert.equal(sent.body.three_domain_secure, false);
+    assert.deepEqual(sent.body.result_url, {
+      frontend_redirect_url: `https://pay.example/api/payments/tappay/return?order=${co.orderNo}`,
+      backend_notify_url: "https://pay.example/api/payments/tappay/notify",
+    });
+    assert.equal((await pay.getOrder(co.orderNo))?.status, "pending", "還沒付款完成");
+    // 車主在 LINE Pay 付完 → TapPay 通知 → 我們查詢確認才入帳
+    records[co.orderNo] = [{ rec_trade_id: "DAPP", order_number: co.orderNo, bank_transaction_id: co.orderNo, amount, record_status: 0, payment_method: "line_pay" }];
+    await handleNotify({ order_number: co.orderNo });
+    assert.equal((await pay.getOrder(co.orderNo))?.status, "paid");
+    const m = (await (await db()).query("SELECT method FROM payment_orders WHERE order_no = $1", [co.orderNo])).rows[0];
+    assert.equal(m.method, "LINE Pay");
+  } finally {
+    for (const k of ["TAPPAY_WALLETS", "TAPPAY_MERCHANT_ID_LINEPAY", "TAPPAY_MERCHANT_ID_JKOPAY"]) delete process.env[k];
   }
 });
