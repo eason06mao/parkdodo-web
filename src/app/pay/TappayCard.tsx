@@ -1,6 +1,6 @@
 "use client";
 
-// TapPay 付款：Apple Pay／Google Pay（手機錢包，按一下用指紋或臉部確認）＋信用卡欄位（TapPay Fields）。
+// TapPay 付款：Apple Pay／Google Pay（手機錢包，按一下用指紋或臉部確認）、LINE Pay／街口（跳到 App 付款再回來）＋信用卡欄位（TapPay Fields）。
 // 卡號都在 TapPay／Apple／Google 的畫面裡輸入，我們的網頁拿不到卡號。
 // 取得 prime（90 秒內有效、只能用一次）後送到 /api/pay/tappay/charge 扣款。
 // 錢包按鈕只在「有開通」且「這支手機支援」時出現（iPhone Safari 才有 Apple Pay；Android Chrome 才有 Google Pay）。
@@ -24,14 +24,19 @@ interface TPDirectLike {
     setupPaymentRequest(req: unknown, cb: (err: unknown, r: { canUseGooglePay?: boolean } | null) => void): void;
     setupGooglePayButton(cfg: { el: string | HTMLElement; color: string; type: string; getPrimeCallback: (err: unknown, prime: string) => void }): void;
   };
+  /** 電子支付：取得 prime → 伺服器回 payment_url → redirect 到 App／付款頁 */
+  linePay?: { getPrime(cb: (err: unknown, r: { prime?: string } | null) => void): void };
+  jkoPay?: { getPrime(cb: (err: unknown, r: { prime?: string } | null) => void): void };
+  redirect?(url: string): void;
 }
 declare global { interface Window { TPDirect?: TPDirectLike; ApplePaySession?: unknown } }
 
 export interface TappaySetup {
   appId: number; appKey: string; serverType: "sandbox" | "production"; sdkUrl: string;
   applePay?: { merchantIdentifier: string }; googlePay?: { googleMerchantId: string | null }; merchantName?: string;
+  linePay?: true; jkoPay?: true;
 }
-type Method = "card" | "applepay" | "googlepay";
+type Method = "card" | "applepay" | "googlepay" | "linepay" | "jkopay";
 const GOOGLE_PAY_JS = "https://pay.google.com/gp/p/js/pay.js";
 
 function loadScript(src: string): Promise<void> {
@@ -151,7 +156,12 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel }: {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderNo, prime, method }),
       }).catch(() => null);
       const body = await res?.json().catch(() => ({}));
-      if (res?.ok && body?.next === "redirect" && typeof body.url === "string") { window.location.assign(body.url); return; }
+      if (res?.ok && body?.next === "redirect" && typeof body.url === "string") {
+        // LINE Pay／街口用 TapPay 的 redirect（手機會直接開 App）；3D 驗證一般跳轉
+        if ((method === "linepay" || method === "jkopay") && tp.current?.redirect) tp.current.redirect(body.url);
+        else window.location.assign(body.url);
+        return;
+      }
       if (res?.ok) { window.location.assign(`/pay/result?order=${encodeURIComponent(orderNo)}`); return; }
       setBusy(false);
       if (body?.error === "payment_in_progress" || res?.status === 500 || !res) {
@@ -185,17 +195,35 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel }: {
     });
   };
 
+  /** LINE Pay／街口：向 TapPay 取 prime 後送出，伺服器會回跳轉網址 */
+  const payApp = (method: "linepay" | "jkopay") => {
+    const api = method === "linepay" ? tp.current?.linePay : tp.current?.jkoPay;
+    if (!api || busy) return;
+    setBusy(true); setError("");
+    api.getPrime((err, r) => {
+      if (err || !r?.prime) { setBusy(false); setError(`${method === "linepay" ? "LINE Pay" : "街口支付"}暫時無法使用，請改用其他付款方式。`); return; }
+      charge.current(r.prime, method);
+    });
+  };
+  const appPay = !!(ready && ((setup.linePay && tp.current?.linePay) || (setup.jkoPay && tp.current?.jkoPay)));
+
   const box = { border: "1px solid var(--pd-line, #D9DEE2)", borderRadius: 12, padding: "12px 14px", height: 48, background: "#fff" } as const;
   return (
     <section className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: "22px 20px" }} aria-label="付款">
       <h2 className="pd-serif" style={{ margin: 0, fontSize: 20 }}>付款 NT$<span className="pd-mono">{amount}</span></h2>
       {/* 錢包區塊一直留在畫面上（Google Pay 按鈕要畫進固定的容器），沒有可用的錢包時隱藏 */}
-      <div style={{ display: !declined && (apple !== "none" || google) ? "flex" : "none", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: !declined && (apple !== "none" || google || appPay) ? "flex" : "none", flexDirection: "column", gap: 10 }}>
         {apple !== "none" && (
           <button type="button" aria-label="使用 Apple Pay 付款" onClick={payApple} disabled={busy}
             className={`pd-apple-pay pd-apple-pay--${apple}`} />
         )}
         <div ref={googleEl} style={{ display: google ? "block" : "none", minHeight: 48, pointerEvents: busy ? "none" : undefined }} aria-label="使用 Google Pay 付款" />
+        {ready && setup.linePay && tp.current?.linePay && (
+          <button type="button" onClick={() => payApp("linepay")} disabled={busy} className="pd-app-pay" style={{ background: "#06C755" }}>LINE Pay</button>
+        )}
+        {ready && setup.jkoPay && tp.current?.jkoPay && (
+          <button type="button" onClick={() => payApp("jkopay")} disabled={busy} className="pd-app-pay" style={{ background: "#E50012" }}>街口支付</button>
+        )}
         <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--pd-muted)", fontSize: 14 }}>
           <span style={{ flex: 1, height: 1, background: "var(--pd-line, #D9DEE2)" }} />或輸入信用卡<span style={{ flex: 1, height: 1, background: "var(--pd-line, #D9DEE2)" }} />
         </div>

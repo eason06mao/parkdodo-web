@@ -23,7 +23,8 @@ export const tappayProvider: PaymentProvider = {
 
   methodLabels: () => {
     const w = loadWalletConfig(process.env);
-    return ["信用卡（VISA、Mastercard、JCB）", ...(w.applePay ? ["Apple Pay"] : []), ...(w.googlePay ? ["Google Pay"] : [])];
+    return ["信用卡（VISA、Mastercard、JCB）", ...(w.applePay ? ["Apple Pay"] : []), ...(w.googlePay ? ["Google Pay"] : []),
+      ...(w.linePay ? ["LINE Pay"] : []), ...(w.jkoPay ? ["街口支付"] : [])];
   },
 
   startCheckout(i) {

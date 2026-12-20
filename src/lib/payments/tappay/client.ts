@@ -37,12 +37,16 @@ export function loadTappayConfig(env: Record<string, string | undefined> = proce
 }
 
 /** 付款方式：信用卡（TapPay Fields）、Apple Pay、Google Pay。三種都用 Pay by Prime 扣款，錢一樣走信用卡收單銀行。 */
-export type TappayMethod = "card" | "applepay" | "googlepay";
-export const METHOD_LABEL: Record<TappayMethod, string> = { card: "信用卡", applepay: "Apple Pay", googlepay: "Google Pay" };
+export type TappayMethod = "card" | "applepay" | "googlepay" | "linepay" | "jkopay";
+export const METHOD_LABEL: Record<TappayMethod, string> = { card: "信用卡", applepay: "Apple Pay", googlepay: "Google Pay", linepay: "LINE Pay", jkopay: "街口支付" };
+/** 跳到 App 付款再回來的電子支付（Pay by Prime 一定要帶 result_url，回應 payment_url） */
+export const REDIRECT_METHODS: ReadonlySet<TappayMethod> = new Set(["linepay", "jkopay"]);
 
 export interface WalletConfig {
   applePay?: { merchantIdentifier: string };      // TapPay 後台「Apple Pay on the Web」申請後取得（merchant. 開頭）
   googlePay?: { googleMerchantId: string | null }; // 正式環境必填（Google Pay 商家 ID）；測試環境可空白
+  linePay?: true;                                  // TapPay 的 LINE Pay 專用商家（TAPPAY_MERCHANT_ID_LINEPAY）
+  jkoPay?: true;                                   // TapPay 的街口專用商家（TAPPAY_MERCHANT_ID_JKOPAY）
   merchantName: string;
 }
 
@@ -60,6 +64,9 @@ export function loadWalletConfig(env: Record<string, string | undefined> = proce
   return {
     ...(on.has("applepay") && /^merchant\.[A-Za-z0-9._-]+$/.test(apple) ? { applePay: { merchantIdentifier: apple } } : {}),
     ...(on.has("googlepay") && (google || !prod) ? { googlePay: { googleMerchantId: google || null } } : {}),
+    // 電子支付一定要有自己的 TapPay 商家（TapPay 後台另外開通），沒設商家就不顯示
+    ...(on.has("linepay") && env.TAPPAY_MERCHANT_ID_LINEPAY?.trim() ? { linePay: true as const } : {}),
+    ...(on.has("jkopay") && env.TAPPAY_MERCHANT_ID_JKOPAY?.trim() ? { jkoPay: true as const } : {}),
     merchantName: "車格跳動有限公司",
   };
 }
@@ -94,6 +101,8 @@ export interface PayByPrimeInput {
   frontendRedirectUrl: string; backendNotifyUrl: string;
   /** 扣款用的 TapPay 商家（預設信用卡的）；skip3DS：只有錢包專用商家（不收一般卡片）才可以不走 3D */
   merchantId?: string; skip3DS?: boolean;
+  /** LINE Pay／街口：跳到 App 付款，一定要帶 result_url（不走信用卡 3D） */
+  redirect?: boolean;
 }
 
 /** Pay by Prime 回應（只取我們會用的欄位） */
@@ -110,12 +119,12 @@ export interface PayByPrimeResult {
 export async function payByPrime(cfg: TappayConfig, i: PayByPrimeInput): Promise<PayByPrimeResult> {
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(i.orderNo)) throw new Error("訂單編號格式不符");
   if (!Number.isInteger(i.amount) || i.amount <= 0) throw new Error("金額必須是正整數");
-  const threeDS = cfg.threeDS && !i.skip3DS;
+  const threeDS = cfg.threeDS && !i.skip3DS && !i.redirect;
   const d = await call(cfg, "payment/pay-by-prime", {
     prime: i.prime, merchant_id: i.merchantId || cfg.merchantId, amount: i.amount, currency: "TWD",
     details: i.details.slice(0, 100), order_number: i.orderNo, bank_transaction_id: i.orderNo,
     cardholder: i.cardholder, three_domain_secure: threeDS,
-    ...(threeDS ? { result_url: { frontend_redirect_url: i.frontendRedirectUrl, backend_notify_url: i.backendNotifyUrl } } : {}),
+    ...(threeDS || i.redirect ? { result_url: { frontend_redirect_url: i.frontendRedirectUrl, backend_notify_url: i.backendNotifyUrl } } : {}),
   });
   const card = (d.card_info ?? {}) as Record<string, unknown>;
   return {
@@ -193,6 +202,8 @@ export function paymentTypeOf(pm?: string): string {
   const k = (pm ?? "").toLowerCase();
   if (k.includes("apple")) return "Apple Pay";
   if (k.includes("google")) return "Google Pay";
+  if (k.includes("line")) return "LINE Pay";
+  if (k.includes("jko")) return "街口支付";
   return "信用卡";
 }
 
