@@ -25,8 +25,8 @@ interface TPDirectLike {
     setupGooglePayButton(cfg: { el: string | HTMLElement; color: string; type: string; getPrimeCallback: (err: unknown, prime: string) => void }): void;
   };
   /** 電子支付：取得 prime → 伺服器回 payment_url → redirect 到 App／付款頁 */
-  linePay?: { getPrime(cb: (err: unknown, r: { prime?: string; status?: number; msg?: string } | null) => void): void };
-  jkoPay?: { getPrime(cb: (err: unknown, r: { prime?: string; status?: number; msg?: string } | null) => void): void };
+  linePay?: { getPrime(cb: (a: unknown, b?: unknown) => void): void };
+  jkoPay?: { getPrime(cb: (a: unknown, b?: unknown) => void): void };
   redirect?(url: string): void;
 }
 declare global { interface Window { TPDirect?: TPDirectLike; ApplePaySession?: unknown } }
@@ -200,12 +200,13 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel }: {
     const api = method === "linepay" ? tp.current?.linePay : tp.current?.jkoPay;
     if (!api || busy) return;
     setBusy(true); setError("");
-    api.getPrime((err, r) => {
-      if (err || !r?.prime) {
-        // 把 TapPay 的錯誤代碼顯示出來，方便客服／工程排查（例：-2 網域未登記、APP_KEY 錯誤…）
-        const e = (err ?? r ?? {}) as { status?: number; msg?: string; message?: string };
-        const code = [e.status, e.msg ?? e.message].filter((x) => x !== undefined && x !== "").join("：");
-        console.error("[tappay getPrime]", method, err, r);
+    // TapPay Web SDK 的 LINE Pay／街口 getPrime 只回一個結果物件 { status, msg, prime }（12/20 正式站實測），
+    // 不是 (err, result)；兩種寫法都接受：取有 status 的那個當結果
+    api.getPrime((a, b) => {
+      const r = ((b ?? a) ?? {}) as { status?: number; msg?: string; message?: string; prime?: string };
+      if (r.status !== 0 || !r.prime) {
+        const code = [r.status, r.msg ?? r.message].filter((x) => x !== undefined && x !== "").join("：");
+        console.error("[tappay getPrime]", method, a, b);
         setBusy(false);
         setError(`${method === "linepay" ? "LINE Pay" : "街口支付"}暫時無法使用，請改用其他付款方式。${code ? `（${code}）` : ""}`);
         return;
