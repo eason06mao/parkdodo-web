@@ -164,7 +164,9 @@ async function quoteSession(c: PoolClient, site: SiteRow, sessionId: string, now
   }
 }
 
-const newOrderNo = () => `PD${Date.now().toString(36).toUpperCase()}${randomBytes(4).toString("hex").toUpperCase()}`; // ≤ 25 字
+/** 訂單編號：PD＋站點縮寫（南屯 NT、沙鹿 SL）＋時間＋亂數，≤ 25 字、只有英數（統一金流限制）。TapPay、光貿後台一看就知道是哪一站 */
+const SITE_TAG: Record<string, string> = { TXG001: "NT", TXG002: "SL" };
+const newOrderNo = (siteCode = "") => `PD${SITE_TAG[siteCode] ?? ""}${Date.now().toString(36).toUpperCase()}${randomBytes(4).toString("hex").toUpperCase()}`;
 
 /** 建立付款訂單，回傳繳費頁下一步（例如送到金流付款頁的表單）。同一台車有付款進行中時不重複建立（避免重複扣款）。 */
 export async function checkout(a: {
@@ -198,7 +200,7 @@ export async function checkout(a: {
     }
 
     const account = await providerAccount(c, site, provider);
-    const orderNo = newOrderNo();
+    const orderNo = newOrderNo(site.code);
     const expiresAt = new Date(now.getTime() + QUOTE_TTL_MIN * 60_000);
     await c.query(
       `INSERT INTO payment_orders (order_no, session_id, site_id, org_id, quote_id, provider_account_id, channel, amount, idempotency_key,
