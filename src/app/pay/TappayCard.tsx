@@ -216,47 +216,72 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel }: {
   };
   const appPay = !!(ready && ((setup.linePay && tp.current?.linePay) || (setup.jkoPay && tp.current?.jkoPay)));
 
-  const box = { border: "1px solid var(--pd-line, #D9DEE2)", borderRadius: 12, padding: "12px 14px", height: 48, background: "#fff" } as const;
+  const box = { border: "2px solid #D5DCDF", borderRadius: 12, padding: "13px 14px", height: 52, background: "#F8FAFA", boxSizing: "border-box" } as const;
+  const showWallets = !declined && (apple !== "none" || google || appPay);
   return (
-    <section className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: "22px 20px" }} aria-label="付款">
-      <h2 className="pd-serif" style={{ margin: 0, fontSize: 20 }}>付款 NT$<span className="pd-mono">{amount}</span></h2>
-      {/* 錢包區塊一直留在畫面上（Google Pay 按鈕要畫進固定的容器），沒有可用的錢包時隱藏 */}
-      <div style={{ display: !declined && (apple !== "none" || google || appPay) ? "flex" : "none", flexDirection: "column", gap: 10 }}>
-        {apple !== "none" && (
-          <button type="button" aria-label="使用 Apple Pay 付款" onClick={payApple} disabled={busy}
-            className={`pd-apple-pay pd-apple-pay--${apple}`} />
-        )}
-        <div ref={googleEl} style={{ display: google ? "block" : "none", minHeight: 48, pointerEvents: busy ? "none" : undefined }} aria-label="使用 Google Pay 付款" />
-        {ready && setup.linePay && tp.current?.linePay && (
-          <button type="button" onClick={() => payApp("linepay")} disabled={busy} className="pd-app-pay" style={{ background: "#06C755" }}>LINE Pay</button>
-        )}
-        {ready && setup.jkoPay && tp.current?.jkoPay && (
-          <button type="button" onClick={() => payApp("jkopay")} disabled={busy} className="pd-app-pay" style={{ background: "#E50012" }}>街口支付</button>
-        )}
-        <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--pd-muted)", fontSize: 14 }}>
-          <span style={{ flex: 1, height: 1, background: "var(--pd-line, #D9DEE2)" }} />或輸入信用卡<span style={{ flex: 1, height: 1, background: "var(--pd-line, #D9DEE2)" }} />
+    <>
+      <section className="pp-card" aria-label="付款金額" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+        <strong style={{ fontSize: 17 }}>付款金額</strong>
+        <span><b className="pp-num" style={{ fontSize: 36, color: "var(--pp-teal)" }}>{amount}</b> 元</span>
+      </section>
+
+      <section className="pp-card" aria-label="付款方式" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <h2 className="pp-h" style={{ margin: 0 }}>選擇付款方式</h2>
+        {/* 錢包區塊一直留在畫面上（Google Pay 按鈕要畫進固定的容器），沒有可用的錢包時隱藏 */}
+        <div style={{ display: showWallets ? "flex" : "none", flexDirection: "column", gap: 10 }}>
+          {apple !== "none" && (
+            <button type="button" aria-label="使用 Apple Pay 付款" onClick={payApple} disabled={busy}
+              className={`pd-apple-pay pd-apple-pay--${apple}`} />
+          )}
+          <div ref={googleEl} style={{ display: google ? "block" : "none", minHeight: 48, pointerEvents: busy ? "none" : undefined }} aria-label="使用 Google Pay 付款" />
+          {ready && setup.linePay && tp.current?.linePay && (
+            <AppPayRow color="#06C755" badge="LINE" name="LINE Pay" sub="開啟 LINE 完成付款" disabled={busy} onClick={() => payApp("linepay")} />
+          )}
+          {ready && setup.jkoPay && tp.current?.jkoPay && (
+            <AppPayRow color="#E50012" badge="街口" name="街口支付" sub="開啟街口 App 完成付款" disabled={busy} onClick={() => payApp("jkopay")} />
+          )}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--pp-grey)", fontSize: 13, marginTop: 4 }}>
+            <span style={{ flex: 1, height: 1, background: "var(--pp-line)" }} />或使用信用卡<span style={{ flex: 1, height: 1, background: "var(--pp-line)" }} />
+          </div>
         </div>
-      </div>
-      <label className="pd-label" htmlFor="tp-number">卡號</label>
-      <div id="tp-number" style={box} />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <div><span className="pd-label">有效期限</span><div id="tp-expiry" style={{ ...box, marginTop: 6 }} /></div>
-        <div><span className="pd-label">安全碼</span><div id="tp-ccv" style={{ ...box, marginTop: 6 }} /></div>
-      </div>
-      {hint && <p role="status" style={{ margin: 0, color: "var(--pd-danger)" }}>{hint}</p>}
-      {error && <p role="alert" style={{ margin: 0, color: "var(--pd-danger)" }}>{error}</p>}
-      {declined ? (
-        <button type="button" className="pd-btn pd-btn--primary pd-btn--block pd-btn--lg" onClick={onCancel}>重新付款（可改用其他卡片）</button>
-      ) : (
-        <>
-          <button type="button" className="pd-btn pd-btn--primary pd-btn--block pd-btn--lg" onClick={pay} disabled={!ready || !canPay || busy}>
-            {busy ? "付款處理中，請勿關閉頁面…" : !ready ? "載入中…" : <>確認付款 NT$<span className="pd-mono">{amount}</span></>}
+        <div>
+          <label className="pp-label" htmlFor="tp-number">卡號</label>
+          <div id="tp-number" style={box} />
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <div><span className="pp-label">有效期限</span><div id="tp-expiry" style={box} /></div>
+          <div><span className="pp-label">安全碼</span><div id="tp-ccv" style={box} /></div>
+        </div>
+        {hint && <p role="status" className="pp-err" style={{ fontSize: 14 }}>{hint}</p>}
+        {error && <p role="alert" className="pp-err" style={{ fontSize: 14 }}>{error}</p>}
+        {declined ? (
+          <button type="button" className="pp-btn" onClick={onCancel}>重新付款（可改用其他卡片）</button>
+        ) : (
+          <button type="button" className="pp-btn" onClick={pay} disabled={!ready || !canPay || busy}>
+            {busy ? "付款處理中，請勿關閉頁面…" : !ready ? "載入中…" : <>信用卡付款 <span className="pp-num">{amount}</span> 元</>}
           </button>
-          <button type="button" className="pd-btn pd-btn--block" onClick={onCancel} disabled={busy}>返回</button>
-        </>
-      )}
-      {notice && <p className="pd-label" style={{ margin: 0, lineHeight: 1.7 }}>🔒 {notice}</p>}
-      <p className="pd-label pd-mono" style={{ margin: 0 }}>訂單 {orderNo}</p>
-    </section>
+        )}
+      </section>
+
+      {!declined && <button type="button" className="pp-btn pp-btn--ghost" onClick={onCancel} disabled={busy}>返回修改</button>}
+      {notice && <p className="pp-fine">🔒 {notice}</p>}
+      <p className="pp-fine pp-num" style={{ textAlign: "center" }}>訂單 {orderNo}</p>
+    </>
+  );
+}
+
+/** LINE Pay／街口：一整列可點的付款方式（品牌色字樣，不使用官方商標圖） */
+function AppPayRow({ color, badge, name, sub, disabled, onClick }: {
+  color: string; badge: string; name: string; sub: string; disabled: boolean; onClick: () => void;
+}) {
+  return (
+    <button type="button" className="pp-pay-row" onClick={onClick} disabled={disabled} aria-label={`使用${name}付款`}>
+      <span className="pp-pay-badge" style={{ background: color }}>{badge}</span>
+      <span style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+        <b style={{ fontSize: 17 }}>{name}</b>
+        <span style={{ fontSize: 13, color: "var(--pp-grey)" }}>{sub}</span>
+      </span>
+      <span aria-hidden style={{ fontSize: 24, color: "#9AABB3" }}>›</span>
+    </button>
   );
 }

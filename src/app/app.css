@@ -79,3 +79,8 @@
 /* LINE Pay／街口按鈕（品牌色由元件帶入） */
 .pd-app-pay { width: 100%; height: 48px; border: 0; border-radius: 10px; color: #fff; font: 700 17px "Noto Sans TC", sans-serif; cursor: pointer; letter-spacing: 1px; }
 .pd-app-pay:disabled { opacity: .6; cursor: default; }
+/* 付款方式列（LINE Pay／街口） */
+.pp-pay-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 12px 14px; border: 2px solid var(--pp-line, #E3E8EA); border-radius: 14px; background: #fff; cursor: pointer; font-family: inherit; color: var(--pp-navy, #16252E); text-align: left; }
+.pp-pay-row:active { border-color: var(--pp-teal, #0F766E); background: var(--pp-teal-tint, #E6F2F0); }
+.pp-pay-row:disabled { opacity: .55; cursor: default; }
+.pp-pay-badge { width: 44px; height: 44px; border-radius: 12px; color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 800 13px "Noto Sans TC", sans-serif; letter-spacing: .5px; flex: none; }
