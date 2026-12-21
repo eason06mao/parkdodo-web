@@ -1,7 +1,7 @@
 # ParkDodo V2：專案需求與目前狀態（每次工作前先讀）
 
 > 這份是唯一的「目前狀態總表」。對話很長時會忘記細節，**以這份為準**；有變動就更新這份。
-> 最後更新：2026-12-17 01:30（交接：見最後「十、目前進度與下一步」）
+> 最後更新：2026-12-21 22:30（交接：見最後「十一、12/21 交接」；沙鹿裝機清單在「十二」）
 
 ## 一、溝通與工作規則
 - **一律用繁體中文回覆**，用詞以業主看得懂為準（業主不是工程師）。
@@ -11,6 +11,7 @@
 - 改程式一律開 PR，不直接改 main。commit／PR 結尾加 Claude 署名。
   **部署流程（12/17 業主決定）**：Claude 開 PR → 等「自動檢查」全綠 → **Claude 自己合併**（`gh pr merge <N> --merge`）→
   Claude 啟動「部署正式站」（`gh workflow run deploy-prod.yml`）→ **業主只在 GitHub 通知按 Approve**（production 環境核准保留）。
+  **合併後要等 main 的自動檢查全部跑完才啟動部署**（12/18 太快啟動導致部署失敗）；有舊的部署卡在 waiting 時先取消它，新的才會往下跑。
   工控機程式：合併後 Claude 確認 Actions「工控機程式」綠勾，再告訴業主（或在 IPC 上直接）下載。
   **推送任何修正前，先用 `gh api repos/eason06mao/parkdodo-web/pulls/<N> --jq .merged` 確認 PR 還沒合併**；已合併就另開新 PR
   （12/16 兩次把修正推到已合併的 PR，導致修正沒進 main、工控機建置失敗）。
@@ -195,3 +196,48 @@ PAYUNI_METHODS=Credit,ApplePay,GooglePay,SamsungPay,LinePay,JKoPay、ALERTS=on�
 - 其他未完：TapPay 付款「確認中」問題（需 Cloud Run 日誌 `tappay query`）、TapPay 正式商家、Apple/Google Pay 商家 ID、
   後台帳號＋兩步驟驗證啟用、電子發票（TapPay 下光貿手動開立？待業主決定）、FK 顯示板時鐘對時（問廠商）。
 
+
+## 十一、12/21 交接（12/17 之後的變動）
+### 繳費頁（pay.parkdodo.tw）
+- **單一入口、不分南屯沙鹿**（12/17 業主決定）：輸入車牌一次查兩站；完整車牌唯一→直接付款；只打數字→看照片選車（車牌部分遮蔽）。
+- 新設計（設計稿 https://claude.ai/artifact/M8ETG4bPRACGmKryg41sXd）：金額保留倒數、入場時間、電子發票四分頁（手機條碼／統編／愛心捐贈／Email）、完成頁大字離場時間＋客服電話。
+- 認車照片用**整張入場照片**（業主 12/18 決定，縮 720px）。工控機另會送車牌位置 plateRect，雲端可裁車頭照（備用）。
+- 付款步驟（PR #78）：付款金額卡、LINE Pay／街口整列按鈕、信用卡欄位同款樣式。
+### 金流 TapPay（目前仍是**測試環境**，不會真的扣款）
+- 「確認中」的原因已修（PR #73）：Record API 回 status 2「End of list」時仍有交易紀錄。
+- **固定對外 IP `35.185.169.211`**（Cloud NAT，`scripts/gcp-static-egress.sh`，12/19 已套用）：TapPay 後台 IP 限制、光貿允許 IP 都填這個。TapPay 正式環境應只留 `35.185.169.211/32`。
+- LINE Pay、街口已串好（PR #74、#77）：測試環境自動用 TapPay 測試商家 62171653_LINEPAY／62171653_JKOPAY（PR #75）。12/21 LINE Pay 測試付款成功。
+  街口測試環境用正式版街口 App 會「查無訂單」（測試訂單在街口 UAT），屬正常。
+- **正式收款還差**：①TapPay 信用卡正式商家（收單銀行）②LINE Pay：現有帳號 4HIT_62171653.PS 是 POS／收款碼，後台沒有「開發者工具」，要請 LINE Pay 加開線上付款，才能拿 Channel ID／Secret 填到 TapPay
+  ③街口：線上店舖 Store ID 填到 TapPay 正式環境測試回「Store not found」，待街口確認啟用並設定由 TapPay 串接 ④正式金鑰、Merchant ID 設進系統（GitHub Variables：PROD_TAPPAY_*，見 docs/tappay.md）⑤真卡小額付款＋退款。
+### 電子發票（光貿 amego）
+- TapPay 付款入帳後自動呼叫光貿 F0401 開立（PR #72，`src/lib/einvoice/`），失敗每分鐘重試、重試前先查詢不重複開。
+- 測試付款開在**光貿測試公司**（12345678）：12/19 已實測開出 AE30071654（捐贈 919、停車費 520）。
+- 光貿沙鹿（61082892）已開通、字軌 11–12 月 HZ、1–2 月 KZ 已匯入；**南屯（61079159）光貿尚未啟用**。
+- 正式開立：`bash scripts/gcp-amego-keys.sh parkdodo-prod-tw`（業主自己輸入兩站 App Key）→ GitHub Variables `PROD_AMEGO_SECRETS=on` → 部署。
+### 已知問題（正式上線前要修）
+- 付款完成頁「請在幾點前離場」只給 **10 分鐘**（規定 15 分鐘）：資料庫費率版本的 exitGraceMinutes 可能還是舊值。
+- 後台「人工補登入場」的金額試算顯示 30 元，實際收費 20 元（試算用錯費率）。
+- 後台登入 12 小時到期；Mac Chrome 曾出現 404（伺服器沒有紀錄，是瀏覽器暫存/舊網址），手機正常。
+### 測試車（後台補登，可刪）
+- TST-0030（LINE Pay 付款完成）、TST-0031（街口測試、未付）、TEST-1122、TST-0001。
+
+## 十二、沙鹿裝機清單（12/22，裝完要上線）
+⚠️ **金流仍是 TapPay 測試環境**：車主付款不會真的扣款，但柵欄會照開。正式收款前，場內**不要貼繳費 QR Code**，或由業主決定上線初期怎麼收費。
+**出發前（業主）**
+1. Actions「工控機程式」最新綠勾（f01a087，12/18 17:24）下載 `ParkDodo.Edge-win-x64`，連同 ffmpeg.exe 放 USB。
+2. 維護筆電帶 ICE 客戶端（相機設定工具），IPC 不裝。
+**現場（一次一件，比照南屯 §三）**
+1. 網路：入口相機 → IPC 一個網孔、出口相機 → 另一個網孔（直接插，不用交換器），**在網孔貼標籤**。
+   IPC：入口網卡 192.168.57.200、出口網卡 192.168.56.200（只設 IP／遮罩 255.255.255.0，不設閘道）；上網那張 DHCP。
+   若現場路由器也是 57.x／56.x 網段要改相機網段，**IPC 上不可留暫時號碼**。
+2. 相機 IP（相機網頁 `http://<IP>:8000`，右下 IP 旁「修改」）：入口 192.168.57.100（閘道 57.200）、出口 192.168.56.100（閘道 56.200）。從 IPC `ping` 兩台都通。
+3. 相機設定（`docs/ice-camera-checklist.md`）：觸發方式「視頻觸發」、方向「從上到下」（只辨識駛近的車）、藍色識別區域拉到畫面底部；
+   **黑白名單：白名單與其他車都「不開閘」**（由 IPC 控制，不要像南屯暫時設自動開閘）；關閉相機自動送字／自動語音；**RS485-1 設「透傳」**；「OUT2 映射 OUT1」關閉。
+4. 柵欄：先在相機網頁按「開門」確認柵欄會升起（**現場要有人看著**）；H02 接線：相機 O1+ → UP、O1- → **12V（第 4 孔）**；雷達 → VEHICLE DETECTOR。關閘、雷達「已通過」先問廠商。
+5. LED 顯示板：`ParkDodo.Edge.exe display 192.168.57.100 2 測試成功`、出口 56.100 同樣，看到繁體字即成功。
+6. 換 exe：`Stop-ScheduledTask "ParkDodo Edge"` → 備份舊 `D:\Parkdodo\Edge\ParkDodo.Edge.exe` → 複製新檔 → `Start-ScheduledTask "ParkDodo Edge"`。
+7. settings.json（`D:\Parkdodo\Edge`）：先唯讀看站代號 TXG002、兩台相機 IP；確認後 `simulate` 改 false，重啟排程，看 `C:\ProgramData\ParkDodo\Edge\logs` 兩台相機都連上。
+8. 後台：「即時監控」沙鹿工控機在線；「場站 › 顯示板文字」總車位（沙鹿約 30，業主確認）、月租保留。
+9. 實車：入口辨識→開閘＋顯示板 → 手機 pay.parkdodo.tw 付款（測試環境）→ 出口辨識→開閘；後台「車輛進出紀錄」有照片。
+10. RTSP（可之後再做）：`rtsp-password`、`rtsp-test 192.168.56.100`。
