@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { AMEGO_TEST, amegoPost, type AmegoCred } from "@/lib/einvoice/amego";
+import { SITE_TAX_IDS, amegoKeys, einvoiceSites } from "@/lib/einvoice/sites";
 import { siteRecords } from "@/lib/mock/tenancy";
 import { can } from "@/lib/permissions";
 
-// GET /api/einvoice/check：檢查光貿 App Key 與「允許 IP」是否設定正確（後台登入後才能用）。
-// 做法：用每個金鑰向光貿查詢一筆「不存在的訂單」——只讀取，**不會開立任何發票**。
-//   回「查無資料」之類的訊息 → 金鑰、簽章、IP 都通過；回簽章錯誤／IP 不允許 → 設定有問題。
-// 金鑰本身不會出現在回應裡。
-const SITES: Record<string, string> = { "61082892": "台中沙鹿停車場", "61079159": "台中南屯停車場" };
+// GET /api/einvoice/check：依站點檢查光貿設定（後台登入後才能用）。**只查詢一筆不存在的訂單，不會開立發票**；回應不含金鑰。
+// 每站狀態：未啟用（不在 EINVOICE_SITES）／缺金鑰／金鑰錯誤或與統編不符／正常。
+// 判斷方式：先用光貿公開的測試公司查一次當「基準」（查無資料時光貿回什麼）；各站回應與基準相同或成功 → 正常。
+async function probe(cred: AmegoCred, orderId: string) {
+  const r = await amegoPost(cred, "/json/invoice_query", { type: "order", order_id: orderId });
+  return { code: r.code, msg: r.msg };
+}
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -16,27 +19,32 @@ export async function GET() {
   if (!user || !hq || !can(user, "site.settings", { orgId: hq.orgId, siteId: hq.id })) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
-  let keys: Record<string, string> = {};
-  try { keys = JSON.parse(process.env.AMEGO_KEYS ?? "{}"); } catch { /* 格式錯誤當成沒設定 */ }
-  const targets: { label: string; cred: AmegoCred | null }[] = [
-    { label: "光貿測試公司（12345678）", cred: AMEGO_TEST },
-    ...Object.entries(SITES).map(([taxId, name]) => ({
-      label: `${name}（${taxId}）`, cred: keys[taxId]?.trim() ? { taxId, appKey: keys[taxId].trim() } : null,
-    })),
-  ];
-  const orderId = `PD-KEYCHECK-${Date.now()}`;
-  const results = await Promise.all(targets.map(async (t) => {
-    if (!t.cred) return { target: t.label, configured: false, verdict: "尚未設定 App Key（執行 scripts/gcp-amego-keys.sh）" };
+  const orderId = `PDKEYCHECK${Date.now()}`;
+  let baseline: { code: number; msg: string } | null = null;
+  let baselineError: string | null = null;
+  try { baseline = await probe(AMEGO_TEST, orderId); } catch (e) { baselineError = (e as Error).message; }
+
+  const enabled = einvoiceSites();
+  const keys = amegoKeys();
+  const sites = await Promise.all(SITE_TAX_IDS.map(async (s) => {
+    const base = { site: s.name, code: s.code, taxId: s.taxId };
+    const key = keys[s.taxId]?.trim();
+    if (!enabled.has(s.code)) {
+      return { ...base, status: "未啟用", detail: `不在可開票清單（EINVOICE_SITES）；付款照收，發票待補開。${key ? "金鑰已設定。" : "金鑰也還沒設定。"}` };
+    }
+    if (!key) return { ...base, status: "缺金鑰", detail: "執行 scripts/gcp-amego-keys.sh 輸入這站的 App Key，並設 PROD_AMEGO_SECRETS=on" };
     try {
-      const r = await amegoPost(t.cred, "/json/invoice_query", { type: "order", order_id: orderId });
-      const msg = `${r.code}：${r.msg}`;
-      const bad = /簽|sign|ip|權限|授權|key|驗證/i.test(r.msg) && r.code !== 0;
-      return { target: t.label, configured: true, code: r.code, msg: r.msg,
-        verdict: r.code === 0 ? "通過（查詢成功）" : bad ? `設定有問題（${msg}）` : `通過（光貿回：${msg}，代表金鑰與 IP 都被接受）` };
+      const r = await probe({ taxId: s.taxId, appKey: key }, orderId);
+      const same = baseline && r.code === baseline.code;
+      return r.code === 0 || same
+        ? { ...base, status: "正常", detail: `光貿接受金鑰與 IP（回應 ${r.code}：${r.msg}）` }
+        : { ...base, status: "金鑰錯誤或與統編不符", detail: `光貿回 ${r.code}：${r.msg}（也可能是光貿「允許 IP」沒填 35.185.169.211）` };
     } catch (e) {
-      return { target: t.label, configured: true, verdict: `連線失敗：${(e as Error).message}` };
+      return { ...base, status: "連線失敗", detail: (e as Error).message };
     }
   }));
-  return NextResponse.json({ checkedAt: new Date().toISOString(), note: "只查詢不存在的訂單，不會開立發票", results },
-    { headers: { "cache-control": "no-store" } });
+  return NextResponse.json({
+    checkedAt: new Date().toISOString(), note: "只查詢不存在的訂單，不會開立發票",
+    baseline: baseline ?? { error: baselineError }, sites,
+  }, { headers: { "cache-control": "no-store" } });
 }

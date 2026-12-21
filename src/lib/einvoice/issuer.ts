@@ -1,22 +1,22 @@
 // 付款成功後，向光貿開立電子發票（只處理 TapPay 付款；統一金流由統一金流串光貿開立）。
 // - 金流是測試環境（sandbox）的付款 → 一律開在光貿「測試公司」，不會用到真的字軌
-// - 金流是正式環境 → 用該站統編與 App Key（Secret Manager「amego-keys」，JSON：{"61082892":"App Key", ...}）；沒有金鑰就先不開，留待開立
+// - 金流是正式環境 → 該站要列在 EINVOICE_SITES（光貿已啟用），並用該站統編與 App Key（Secret Manager「amego-keys」）；
+//   任一不符就留「待開」，絕不改用別站統編代開
 // - 失敗會重試（付款當下一次，之後每分鐘排程），超過 MAX_TRIES 次改為「失敗」，後台人工處理
 // - 重試前先用訂單編號向光貿查詢，避免「其實開成功了、只是我們沒收到回覆」而重複開立
 import { pool, tx } from "../db";
 import type { InvoiceChoice } from "../invoice";
 import { AMEGO_TEST, ManualInvoice, amegoPost, buildF0401, type AmegoCred } from "./amego";
+import { NOT_ENABLED_MSG, amegoKeys, einvoiceSites } from "./sites";
 
 const MAX_TRIES = 8;
 
+/** 只用「該站自己的統編」的金鑰；找不到就不開（絕不改用別站的金鑰代開） */
 function credFor(environment: string | null, issuerTaxId: string | null): AmegoCred | null {
   if (process.env.AMEGO?.trim() === "off") return null;
   if (environment !== "production") return AMEGO_TEST;
-  try {
-    const keys = JSON.parse(process.env.AMEGO_KEYS ?? "{}") as Record<string, string>;
-    const k = issuerTaxId ? keys[issuerTaxId]?.trim() : "";
-    return k ? { taxId: issuerTaxId!, appKey: k } : null;
-  } catch { return null; }
+  const k = issuerTaxId ? amegoKeys()[issuerTaxId]?.trim() : "";
+  return k ? { taxId: issuerTaxId!, appKey: k } : null;
 }
 
 export interface IssueSummary { issued: number; failed: number; waiting: number }
@@ -25,14 +25,22 @@ export interface IssueSummary { issued: number; failed: number; waiting: number 
 export async function issueInvoices(opts: { orderNo?: string; limit?: number } = {}, fetchImpl: typeof fetch = fetch): Promise<IssueSummary> {
   const sum: IssueSummary = { issued: 0, failed: 0, waiting: 0 };
   const rows = (await pool().query(
-    `SELECT ir.id, ir.issuer_tax_id, ir.amount, ir.retry_count, o.order_no, o.plate_no, o.invoice_request, pa.environment
+    `SELECT ir.id, ir.issuer_tax_id, ir.amount, ir.retry_count, o.order_no, o.plate_no, o.invoice_request, pa.environment, s.code AS site_code
        FROM invoice_records ir
        JOIN payment_orders o ON o.id = ir.payment_order_id
+       JOIN sites s ON s.id = o.site_id
        JOIN payment_provider_accounts pa ON pa.id = o.provider_account_id
       WHERE ir.status = 'pending' AND pa.provider = 'tappay' AND ($1::text IS NULL OR o.order_no = $1)
       ORDER BY ir.created_at LIMIT $2`, [opts.orderNo ?? null, opts.limit ?? 20])).rows;
 
+  const enabled = einvoiceSites();
   for (const r of rows) {
+    // 正式環境：站點的光貿還沒啟用 → 留待開，不送、不重試（業主 12/22）
+    if (r.environment === "production" && !enabled.has(String(r.site_code).toUpperCase())) {
+      sum.waiting++;
+      await pool().query("UPDATE invoice_records SET last_error = $2 WHERE id = $1 AND status = 'pending'", [r.id, NOT_ENABLED_MSG]);
+      continue;
+    }
     const cred = credFor(r.environment, r.issuer_tax_id);
     if (!cred) {
       sum.waiting++;

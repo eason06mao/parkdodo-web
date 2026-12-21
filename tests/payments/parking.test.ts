@@ -132,7 +132,8 @@ test("報價 → 建立訂單 → NotifyURL 入帳 → 出口放行", { skip }, 
       const f = new URLSearchParams(String(init.body));
       calls.push({ path: new URL(url).pathname, data: JSON.parse(f.get("data")!), invoice: f.get("invoice")! });
       if (mode === "fail") return new Response(JSON.stringify({ code: 9, msg: "測試錯誤" }));
-      return new Response(JSON.stringify({ code: 0, msg: "", data: { invoice_number: "TT00000001", random_number: "1234" } }));
+      // 查詢回 data.invoice_number；開立（F0401）回最外層 invoice_number
+      return new Response(JSON.stringify({ code: 0, msg: "", invoice_number: "TT00000001", random_number: "1234", data: { invoice_number: "TT00000001", random_number: "1234" } }));
     }) as unknown as typeof fetch;
     const r1 = await issueInvoices({ orderNo: co.orderNo }, fake);
     assert.deepEqual(r1, { issued: 0, failed: 0, waiting: 0 });
@@ -151,6 +152,50 @@ test("報價 → 建立訂單 → NotifyURL 入帳 → 出口放行", { skip }, 
     row = (await p.query("SELECT status, invoice_no, vendor_env FROM invoice_records WHERE idempotency_key = $1", [`inv-${co.orderNo}`])).rows[0];
     assert.deepEqual(row, { status: "issued", invoice_no: "TT00000001", vendor_env: "test" });
     await p.query("UPDATE invoice_records SET invoice_no = NULL WHERE idempotency_key = $1", [`inv-${co.orderNo}`]);   // 測試資料不佔號
+
+    // 正式環境：依站點判斷（12/22 業主）——南屯光貿未啟用 → 留待開、不送光貿；絕不用別站金鑰代開
+    assert.match(co.orderNo, /^PDNT[A-Z0-9]+$/, "訂單編號帶站點縮寫（南屯 NT）");
+    const prodAcc = (await p.query(
+      `INSERT INTO payment_provider_accounts (owner_org_id, provider, environment, merchant_no, credentials_ref, status)
+       SELECT org_id, 'tappay', 'production', 'PROD-EINV', 'test', 'active' FROM payment_orders WHERE order_no = $1
+       ON CONFLICT (provider, environment, merchant_no) DO UPDATE SET status = 'active' RETURNING id`, [co.orderNo])).rows[0].id;
+    await p.query("UPDATE payment_orders SET provider_account_id = $2 WHERE order_no = $1", [co.orderNo, prodAcc]);
+    await p.query("UPDATE invoice_records SET status = 'pending', retry_count = 0, vendor_env = NULL WHERE idempotency_key = $1", [`inv-${co.orderNo}`]);
+    const saved = { sites: process.env.EINVOICE_SITES, keys: process.env.AMEGO_KEYS };
+    const rec = async () => (await p.query("SELECT id, status, last_error, retry_count, issuer_tax_id FROM invoice_records WHERE idempotency_key = $1", [`inv-${co.orderNo}`])).rows[0];
+    try {
+      delete process.env.EINVOICE_SITES;                                  // 預設只有沙鹿
+      process.env.AMEGO_KEYS = JSON.stringify({ "61082892": "SHALU-KEY" }); // 只有沙鹿金鑰
+      const n0 = calls.length;
+      const w1 = await issueInvoices({ orderNo: co.orderNo }, fake);
+      assert.deepEqual(w1, { issued: 0, failed: 0, waiting: 1 });
+      assert.equal(calls.length, n0, "南屯未啟用：不呼叫光貿");
+      let r = await rec();
+      assert.equal(r.status, "pending"); assert.equal(r.retry_count, 0, "不重試、不累計次數"); assert.match(r.last_error, /尚未啟用/);
+      process.env.EINVOICE_SITES = "TXG001,TXG002";                       // 南屯啟用了，但還沒有南屯金鑰
+      await issueInvoices({ orderNo: co.orderNo }, fake);
+      assert.equal(calls.length, n0, "沒有南屯金鑰：不改用沙鹿金鑰");
+      r = await rec(); assert.equal(r.status, "pending"); assert.match(r.last_error, /App Key/);
+      process.env.AMEGO_KEYS = JSON.stringify({ "61082892": "SHALU-KEY", [r.issuer_tax_id]: "NANTUN-KEY" });
+      mode = "ok";
+      await issueInvoices({ orderNo: co.orderNo }, fake);
+      assert.equal(calls.at(-1)!.invoice, r.issuer_tax_id, "用南屯自己的統編開立");
+      assert.equal((await rec()).status, "issued");
+      await p.query("UPDATE invoice_records SET invoice_no = NULL, status = 'pending' WHERE idempotency_key = $1", [`inv-${co.orderNo}`]);
+      // 自己人測試：標記不開立（寫稽核紀錄）；只限看得到的站
+      const { voidUnissued, listUnissued } = await import("../../src/lib/einvoice/pending");
+      assert.ok((await listUnissued(["TXG001"])).some((x) => x.orderNo === co.orderNo));
+      assert.equal(await voidUnissued(r.id, "內部測試，已退款", "owner@example.com", ["TXG002"]), "not_found");
+      assert.equal(await voidUnissued(r.id, "內部測試，已退款", "owner@example.com", ["TXG001"]), "ok");
+      assert.equal((await rec()).status, "voided");
+      assert.equal(await voidUnissued(r.id, "再一次", "owner@example.com", ["TXG001"]), "not_pending");
+      const a = (await p.query("SELECT actor_id, action, reason FROM audit_logs WHERE target_id = $1", [r.id])).rows[0];
+      assert.deepEqual(a, { actor_id: "owner@example.com", action: "einvoice.void", reason: "內部測試，已退款" });
+      assert.ok(!(await listUnissued(["TXG001"])).some((x) => x.orderNo === co.orderNo), "不開立後不再列出");
+    } finally {
+      if (saved.sites === undefined) delete process.env.EINVOICE_SITES; else process.env.EINVOICE_SITES = saved.sites;
+      if (saved.keys === undefined) delete process.env.AMEGO_KEYS; else process.env.AMEGO_KEYS = saved.keys;
+    }
   }
 
   // 已付款後再查：不用再付
