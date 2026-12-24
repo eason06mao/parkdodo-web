@@ -4,6 +4,19 @@ import { dbConfigured } from "@/lib/db";
 import { activeProvider } from "@/lib/payments/provider";
 import { PayFlow } from "./PayFlow";
 import { loadPublicRates } from "@/lib/billing/publicRate";
+import { existsSync } from "node:fs";
+import path from "node:path";
+
+/** 業主提供的官方付款標誌（放 public/pay-logos/<key>.svg 或 .png），有檔才用 */
+function methodLogos(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of ["creditcard", "linepay", "jkopay", "applepay", "googlepay"]) {
+    for (const ext of ["svg", "png"]) {
+      if (existsSync(path.join(process.cwd(), "public", "pay-logos", `${key}.${ext}`))) { out[key] = `/pay-logos/${key}.${ext}`; break; }
+    }
+  }
+  return out;
+}
 
 export const metadata: Metadata = { title: "停車繳費" };
 export const dynamic = "force-dynamic";
@@ -18,5 +31,5 @@ export default async function PayPage() {
   const brand = await brandForSite("TXG001");   // 兩站同屬總部，品牌相同
   const rates = await loadPublicRates();
   return <PayFlow rates={rates} logoUrl={brand.logoUrl} banner={banner}
-    methodNames={provider.methodLabels()} providerLabel={provider.label} providerNotice={provider.notice} />;
+    methodNames={provider.methodLabels()} methodLogos={methodLogos()} providerLabel={provider.label} providerNotice={provider.notice} />;
 }
