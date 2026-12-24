@@ -42,7 +42,7 @@ const normalizePlate = (s: string) => s.toUpperCase().replace(/\s/g, "");
 /** 付款方式圖示：有官方標誌檔（public/pay-logos/<key>.svg 或 .png）就用圖，沒有就用品牌色字樣 */
 const METHOD_BADGE = [
   { name: "信用卡", key: "creditcard", badge: "信用卡", color: "#2F6F6A" },
-  { name: "LINE Pay", key: "linepay", badge: "LINE Pay", color: "#06C755" },
+  { name: "LINE Pay", key: "linepay", badge: "LINE Pay", color: "#06C755", pad: true },
   { name: "街口支付", key: "jkopay", badge: "街口", color: "#E50012" },
   { name: "Apple Pay", key: "applepay", badge: "Apple Pay", color: "#111111" },
   { name: "Google Pay", key: "googlepay", badge: "G Pay", color: "#4285F4" },
@@ -187,7 +187,8 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
     : step === "confirm" ? (viaChoose && candidates ? () => { setStep("choose"); setError(""); } : restart)
       : undefined;
   const stepText = step === "choose" ? `2 / ${total}` : step === "confirm" ? `${total} / ${total}` : undefined;
-  const shell = (children: React.ReactNode) => <PayShell logoUrl={logoUrl} banner={banner} onBack={back} step={stepText}>{children}</PayShell>;
+  const shell = (children: React.ReactNode) => <PayShell logoUrl={logoUrl} banner={banner} onBack={back} step={stepText}
+    hero={step === "plate" ? { title: "停車費線上繳", sub: "輸入車牌，手機付款，出場不用停\n30 秒完成繳費，柵欄自動開啟" } : undefined}>{children}</PayShell>;
 
   // ===== 不用付款：免費時間內／月租／已付款 =====
   if (step === "nopay" && noPay) {
@@ -215,25 +216,28 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
         <>
           <form onSubmit={lookup} className="pp-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div>
-              <h1 className="pp-title">停車繳費</h1>
-              <p className="pp-sub">輸入車牌，不用打「-」；記不清楚也可以只打 4 個數字。</p>
+              <h2 className="pp-title">輸入車牌</h2>
+              <p className="pp-sub">不用打「-」；記不清楚也可以只打 4 個數字。</p>
             </div>
-            <div>
-              <label className="pp-label" htmlFor="plate">車牌號碼</label>
+            <div className="pp-plate-frame">
+              <label className="pp-plate-tag" htmlFor="plate">車牌號碼</label>
               <input id="plate" className="pp-input pp-input--plate" inputMode="text" autoCapitalize="characters" autoComplete="off" enterKeyHint="search"
-                placeholder="ABC-1234 或 1234" value={plate} onChange={(e) => { setPlate(e.target.value); setError(""); }} />
+                placeholder="ABC-1234" value={plate} onChange={(e) => { setPlate(e.target.value); setError(""); }} />
             </div>
             {error && <p role="alert" className="pp-err">{error}</p>}
-            <button type="submit" className="pp-btn" disabled={busy}>{busy ? "查詢中…" : "下一步"}</button>
+            <button type="submit" className="pp-btn" disabled={busy}>{busy ? "查詢中…" : "查詢停車費"}</button>
+            <ol className="pp-steps" aria-label="繳費步驟">
+              <li><span>1</span>輸入車牌</li><li><span>2</span>確認金額</li><li><span>3</span>付款離場</li>
+            </ol>
           </form>
           {methodNames.length > 0 && (
             <section className="pp-card">
-              <h2 className="pp-h">付款方式</h2>
+              <h2 className="pp-h">多元支付</h2>
               <div className="pp-logos">{methodNames.map((m) => {
                 const b = METHOD_BADGE.find((x) => m.startsWith(x.name));
                 const src = b && methodLogos[b.key];
                 return src
-                  ? <span key={m} className="pp-logo" title={m}><img src={src} alt={m} /></span>
+                  ? <span key={m} className={"pp-logo" + ((b as { pad?: boolean }).pad ? " pp-logo--pad" : "")} title={m}><img src={src} alt={m} /></span>
                   : <span key={m} className="pp-logo pp-logo--text" title={m} style={{ background: b?.color ?? "var(--pp-teal)" }}>{b?.badge ?? m}</span>;
               })}</div>
               <p className="pp-fine" style={{ marginTop: 10 }}>本場無現金交易，付款完成後柵欄自動開啟。</p>

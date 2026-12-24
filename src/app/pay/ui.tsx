@@ -16,18 +16,22 @@ export const fmtDateTime = (d: Date | string) => {
 export const fmtDuration = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} 小時 ${min % 60} 分` : `${min} 分鐘`);
 
 /** 深色頁首（品牌）＋內容＋客服電話 */
-export function PayShell({ logoUrl, banner, onBack, step, children }: {
-  logoUrl?: string | null; banner?: string | null; onBack?: () => void; step?: string; children: React.ReactNode;
+export function PayShell({ logoUrl, banner, onBack, step, hero, children }: {
+  logoUrl?: string | null; banner?: string | null; onBack?: () => void; step?: string;
+  /** 首頁大標（品牌色塊上的標題與說明） */
+  hero?: { title: string; sub?: string };
+  children: React.ReactNode;
 }) {
   return (
     <div className="pp">
       {banner && <div className="pd-mock-banner" role="note">{banner}</div>}
-      <header className="pp-head">
+      <header className={hero ? "pp-head pp-head--hero" : "pp-head"}>
         {onBack && <button type="button" className="pp-back" onClick={onBack} aria-label="上一步">‹</button>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <span className="pp-mark" aria-hidden>{logoUrl ? <img src={logoUrl} alt="" /> : "P"}</span>
         <span className="pp-brand"><b>車格多多</b><small>PARKDODO</small></span>
         {step && <span className="pp-step">{step}</span>}
+        {hero && <div className="pp-hero-band"><h1>{hero.title}</h1>{hero.sub && <p>{hero.sub}</p>}</div>}
       </header>
       <main className="pp-main">{children}</main>
       {phoneText && (
