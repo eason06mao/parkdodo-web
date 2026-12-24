@@ -3,6 +3,7 @@ import { brandForSite } from "@/lib/brandingServer";
 import { dbConfigured } from "@/lib/db";
 import { activeProvider } from "@/lib/payments/provider";
 import { PayFlow } from "./PayFlow";
+import { loadPublicRates } from "@/lib/billing/publicRate";
 
 export const metadata: Metadata = { title: "停車繳費" };
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ export default async function PayPage() {
   const banner = !dbConfigured() ? "模擬環境・不會扣款、不會開立發票"
     : provider.isSandbox() ? `測試環境・使用${provider.label}測試區，不會真的扣款` : null;
   const brand = await brandForSite("TXG001");   // 兩站同屬總部，品牌相同
-  return <PayFlow logoUrl={brand.logoUrl} banner={banner}
+  const rates = await loadPublicRates();
+  return <PayFlow rates={rates} logoUrl={brand.logoUrl} banner={banner}
     methodNames={provider.methodLabels()} providerLabel={provider.label} providerNotice={provider.notice} />;
 }
