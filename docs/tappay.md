@@ -87,3 +87,10 @@ TapPay 通知 `/api/payments/tappay/notify` → 一律查詢 Record API 確認�
 - `PROD_TAPPAY_MERCHANT_ID_LINEPAY`、`PROD_TAPPAY_MERCHANT_ID_JKOPAY`：TapPay 後台該支付的 Merchant ID（測試／正式環境不同）
 - 兩個都設了才會出現按鈕；改完「部署正式站」。
 - **測試環境預設**（12/20）：`PROD_TAPPAY_ENV` 是 sandbox（或沒設）且沒設上面 Variables 時，部署自動用 `linepay,jkopay` 與 TapPay 測試商家 `62171653_LINEPAY`、`62171653_JKOPAY`。切正式環境後一定要設正式的 Merchant ID。
+
+## 每日對帳與退款（12/24）
+- 每分鐘排程（`/api/cron/edge-offline`）在**台北 13:30 之後每天跑一次**對帳（`src/lib/payments/reconcile.ts`，紀錄在 `reconcile_runs`），結果寄 service@parkdodo.tw；後台「發票待開」有「立即對帳」按鈕與最近 7 天結果。
+- 比對最近 3 天 TapPay Record API（`listRecords`）↔ 系統訂單：TapPay 有成功但系統沒有、系統已付但 TapPay 沒有、金額不符 → 列為異常。
+- **退款在 TapPay 後台操作**；對帳讀到 `refund_amount` 增加 → 訂單改「已退款／部分退款」（`refunded_amount`）→ 發票（`src/lib/einvoice/adjust.ts`）：
+  未開立：全額退款改「不開立」、部分退款改用退款後金額開立；已開立：同一期全額退款 → 光貿作廢 `/json/f0501`；部分退款或跨期（光貿回 3050126／3050141）→ 折讓 `/json/g0401`（賣方折讓通知單，未稅＋稅額）。全部寫 audit_logs。
+- ⚠️ g0401 的日期格式（AllowanceDate＝台北 yyyymmdd）與欄位依光貿錯誤代碼表與 MIG 4.0 推定，**尚未對光貿實際送過**；第一次真的退款後請看「發票待開」對帳結果或光貿後台確認。
