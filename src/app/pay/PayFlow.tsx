@@ -39,6 +39,15 @@ function submitForm(action: string, fields: Record<string, string>) {
 
 const normalizePlate = (s: string) => s.toUpperCase().replace(/\s/g, "");
 
+/** 付款方式小標誌（品牌色字樣，與付款步驟的按鈕一致；不使用官方商標圖） */
+const METHOD_BADGE = [
+  { name: "信用卡", badge: "卡", color: "#2F6F6A" },
+  { name: "LINE Pay", badge: "LINE", color: "#06C755" },
+  { name: "街口支付", badge: "街口", color: "#E50012" },
+  { name: "Apple Pay", badge: "Pay", color: "#111111" },
+  { name: "Google Pay", badge: "G", color: "#4285F4" },
+];
+
 export function PayFlow({ logoUrl, banner, methodNames, providerLabel, providerNotice }: {
   logoUrl: string | null; banner: string | null;
   /** 付款頁會出現的付款方式（依目前使用的金流設定） */
@@ -223,7 +232,10 @@ export function PayFlow({ logoUrl, banner, methodNames, providerLabel, providerN
           {methodNames.length > 0 && (
             <section className="pp-card">
               <h2 className="pp-h">付款方式</h2>
-              <div className="pp-chips">{methodNames.map((m) => <span key={m} className="pp-chip">{m}</span>)}</div>
+              <div className="pp-chips">{methodNames.map((m) => {
+                const b = METHOD_BADGE.find((x) => m.startsWith(x.name));
+                return <span key={m} className="pp-chip pp-chip--method">{b && <span className="pp-chip-badge" style={{ background: b.color }} aria-hidden>{b.badge}</span>}{m}</span>;
+              })}</div>
             </section>
           )}
         </>

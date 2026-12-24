@@ -42,6 +42,8 @@
 .pp-tile b { display: block; font: 700 18px "Space Grotesk", "Noto Sans TC", sans-serif; color: var(--pp-teal); }
 .pp-tile span { font-size: 12px; color: var(--pp-grey); }
 .pp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-chip-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; color: #fff; font: 800 10px "Noto Sans TC", sans-serif; margin-right: 6px; vertical-align: middle; }
+.pp-chip--method { display: inline-flex; align-items: center; }
 .pp-chip { padding: 7px 12px; border-radius: 999px; background: var(--pp-bg); font-size: 13px; font-weight: 700; }
 .pp-chip--site { background: var(--pp-teal-tint); color: var(--pp-teal); font-size: 12px; padding: 4px 10px; }
 .pp-chip--timer { background: #FDECEA; color: var(--pp-red); font-size: 13px; padding: 6px 12px; display: inline-flex; gap: 6px; align-items: center; }
