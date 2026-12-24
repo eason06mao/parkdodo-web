@@ -12,6 +12,7 @@ delete process.env.TAPPAY_ENV;
 // 模擬 TapPay：依 prime 決定 pay-by-prime 結果；Record 查詢回傳 records[order]
 const records: Record<string, unknown[]> = {};
 const calls: { path: string; body: Record<string, unknown>; key: string | null }[] = [];
+let queryDown = false;   // 模擬 TapPay 查詢失敗
 const nativeFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const u = String(input);
@@ -27,6 +28,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     return Response.json({ status: 0, msg: "Success", rec_trade_id: "DOK1", order_number: body.order_number, amount: body.amount, acquirer: "TW_CTBC", card_info: { last_four: "4242" } });
   }
   if (u.endsWith("/transaction/query")) {
+    if (queryDown) return Response.json({ status: 10002, msg: "IP mismatch" });
     // 跟真的 TapPay 一樣：只有一頁時回 status 2「End of list」，查得到也一樣（12/19 正式站實測）；可用 rec_trade_id 或 order_number 查
     const f = body.filters;
     const list = f.rec_trade_id
@@ -39,7 +41,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 const SITE = "00000000-0000-4000-8000-000000000201"; // 台中南屯停車場 TXG001
 const ORG = "00000000-0000-4000-8000-000000000001";
-const plates = ["A", "B", "C", "D", "E"].map((x) => `TP${x}${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`);
+const plates = ["A", "B", "C", "D", "E", "F", "G"].map((x) => `TP${x}${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`);
 
 async function db() { return (await import("../../src/lib/db")).pool(); }
 async function newOrder(plate: string, minutesAgo = 100) {
@@ -256,4 +258,39 @@ test("LINE Pay／街口：要有專用商家；帶 result_url、不走 3D，導�
   } finally {
     for (const k of ["TAPPAY_WALLETS", "TAPPAY_MERCHANT_ID_LINEPAY", "TAPPAY_MERCHANT_ID_JKOPAY"]) delete process.env[k];
   }
+});
+
+/** 同一台車重新報價、再建立一次訂單（車主返回修改或換手機） */
+async function retry(plate: string) {
+  const pay = await import("../../src/lib/payments/parking");
+  const q = await pay.quoteByPlate("TXG001", plate);
+  if (q.kind !== "pay") throw new Error("not pay");
+  return pay.checkout({ quoteId: q.quoteId, invoice: { kind: "donate", loveCode: "919" }, memberId: null, origin: "https://pay.example" });
+}
+
+test("只打開付款頁就返回、沒有送出扣款：TapPay 查詢失敗也能馬上重新付款；舊付款頁不能再扣款（12/24）", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { chargeOrder } = await import("../../src/lib/payments/tappay/charge");
+  const { co } = await newOrder(plates[5]);
+  queryDown = true;
+  try {
+    const again = await retry(plates[5]);
+    assert.notEqual(again.orderNo, co.orderNo);
+    assert.equal((await pay.getOrder(co.orderNo))?.status, "expired");
+    const before = calls.filter((c) => c.path.endsWith("/payment/pay-by-prime")).length;
+    await assert.rejects(() => chargeOrder({ orderNo: co.orderNo, prime: "prime_ok", origin: "https://pay.example" }), /付款時間已過/);
+    assert.equal(calls.filter((c) => c.path.endsWith("/payment/pay-by-prime")).length, before, "舊訂單沒有送去 TapPay");
+  } finally { queryDown = false; }
+});
+
+test("已送出扣款（3D 進行中）且 TapPay 查詢失敗：維持擋下，避免重複扣款", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { chargeOrder } = await import("../../src/lib/payments/tappay/charge");
+  const { co } = await newOrder(plates[6]);
+  assert.equal((await chargeOrder({ orderNo: co.orderNo, prime: "prime_3ds", origin: "https://pay.example" })).next, "redirect");
+  queryDown = true;
+  try {
+    await assert.rejects(() => retry(plates[6]), /付款正在確認中/);
+    assert.equal((await pay.getOrder(co.orderNo))?.status, "pending");
+  } finally { queryDown = false; }
 });

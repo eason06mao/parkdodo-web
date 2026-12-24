@@ -224,6 +224,7 @@ export async function checkout(a: {
  * 車主重新付款時（例如在付款頁按「上一頁」），同一台車還有未到期的付款訂單：先向「建立那筆訂單的金流」查詢。
  *   已付款 → 入帳並告訴車主已經付過；失敗、未付款、查無交易 → 把舊訂單標為逾期，讓車主重新付款；
  *   查詢失敗或結果不明 → 維持擋下（寧可請車主稍候，也不要重複扣款）。
+ *   例外：TapPay 訂單從沒送出過扣款（只打開付款頁就返回）→ 直接作廢，不受 TapPay 查詢結果影響。
  */
 async function settlePendingBeforeRetry(quoteId: string) {
   const r = (await pool().query(
@@ -232,6 +233,7 @@ async function settlePendingBeforeRetry(quoteId: string) {
      WHERE q.id = $1 AND q.status = 'active' AND q.expires_at > now()      -- 只有真的要建立新訂單時才處理
        AND o.status IN ('created','pending') AND o.expires_at > now()`, [quoteId])).rows[0];
   if (!r) return;
+  if (r.provider === "tappay" && await expireUnchargedTappayOrder(r.order_no)) return;
   const provider = providerById(r.provider);
   if (!provider?.account(r.code)) return;   // 那一家已經沒有設定：維持擋下，等到期
   let found;
@@ -252,6 +254,24 @@ async function settlePendingBeforeRetry(quoteId: string) {
   }
   // 查無交易（付款頁沒建立成功）或還沒付款（車主離開付款頁）：舊訂單作廢，可以重新付款
   await pool().query("UPDATE payment_orders SET status = 'expired', updated_at = now() WHERE order_no = $1 AND status IN ('created','pending')", [r.order_no]);
+}
+
+/**
+ * TapPay 的扣款一定由我們的伺服器送出，送出前會先登記「charging」（chargeOrder）。
+ * 沒有這筆登記＝車主只打開過付款頁、從沒按付款 → 不可能扣到款，直接作廢，不必問 TapPay。
+ * 先鎖住訂單、再另外查登記：chargeOrder 也鎖同一列，所以不會「這邊作廢、那邊同時扣款」；
+ * 作廢後舊付款頁再按付款會被擋下（訂單不是 pending）。
+ */
+async function expireUnchargedTappayOrder(orderNo: string): Promise<boolean> {
+  return tx(async (c) => {
+    const o = (await c.query("SELECT id, status FROM payment_orders WHERE order_no = $1 FOR UPDATE", [orderNo])).rows[0];
+    if (!o || !["created", "pending"].includes(o.status)) return false;
+    const charging = await c.query(
+      "SELECT 1 FROM payment_transactions WHERE payment_order_id = $1 AND kind = 'create' AND result_status = 'charging' LIMIT 1", [o.id]);
+    if (charging.rowCount) return false;
+    await c.query("UPDATE payment_orders SET status = 'expired', updated_at = now() WHERE id = $1", [o.id]);
+    return true;
+  });
 }
 
 /** 金流商店帳號（payment_provider_accounts）：依環境變數自動登記，只存商店代號與金鑰的參照名稱 */

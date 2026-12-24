@@ -304,8 +304,13 @@ export function PayFlow({ logoUrl, banner, methodNames, providerLabel, providerN
               <div style={{ display: "grid", gap: 12 }}>
                 <div><label className="pp-label" htmlFor="tax">統一編號</label>
                   <input id="tax" className="pp-input pp-num" inputMode="numeric" maxLength={8} placeholder="8 位數字" value={taxId}
-                    onChange={(e) => setTaxId(e.target.value.replace(/\D/g, ""))} aria-describedby="tax-hint" />
+                    onChange={(e) => { setTaxId(e.target.value.replace(/\D/g, "")); setTitle(""); }} aria-describedby="tax-hint" />
                   <TaxHint id="tax-hint" taxId={taxId} state={taxName} /></div>
+                {(taxName.status === "not_found" || taxName.status === "error") && (
+                  <div><label className="pp-label" htmlFor="buyer-title">公司抬頭（選填）</label>
+                    <input id="buyer-title" className="pp-input" autoComplete="organization" maxLength={60} placeholder="沒填時，發票抬頭會用統一編號" value={title}
+                      onChange={(e) => setTitle(e.target.value)} /></div>
+                )}
                 <div><label className="pp-label" htmlFor="email">發票寄送 Email</label>
                   <input id="email" type="email" className="pp-input" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
               </div>
