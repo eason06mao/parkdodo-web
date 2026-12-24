@@ -53,7 +53,8 @@ export interface WalletConfig {
 /**
  * 手機錢包設定（公開資料，會出現在網頁上）：
  *   TAPPAY_WALLETS＝applepay,googlepay（要開哪些）
- *   TAPPAY_APPLE_MERCHANT_ID＝Apple Pay merchant identifier；TAPPAY_GOOGLE_MERCHANT_ID＝Google Pay 商家 ID（正式環境必填）
+ *   TAPPAY_APPLE_MERCHANT_ID＝Apple Pay merchant identifier（自己向 Apple 申請的是 merchant. 開頭；
+ *     用 TapPay Portal「Apple Pay On The Web」代申請的是 TapPay 給的英數字串，例 APME 開頭）；TAPPAY_GOOGLE_MERCHANT_ID＝Google Pay 商家 ID（正式環境必填）
  * 設定不完整的錢包就不顯示，車主只會看到信用卡。
  */
 export function loadWalletConfig(env: Record<string, string | undefined> = process.env): WalletConfig {
@@ -62,7 +63,7 @@ export function loadWalletConfig(env: Record<string, string | undefined> = proce
   const apple = env.TAPPAY_APPLE_MERCHANT_ID?.trim() ?? "";
   const google = env.TAPPAY_GOOGLE_MERCHANT_ID?.trim() ?? "";
   return {
-    ...(on.has("applepay") && /^merchant\.[A-Za-z0-9._-]+$/.test(apple) ? { applePay: { merchantIdentifier: apple } } : {}),
+    ...(on.has("applepay") && /^(merchant\.[A-Za-z0-9._-]+|[A-Za-z0-9]{8,64})$/.test(apple) ? { applePay: { merchantIdentifier: apple } } : {}),
     ...(on.has("googlepay") && (google || !prod) ? { googlePay: { googleMerchantId: google || null } } : {}),
     // 電子支付一定要有自己的 TapPay 商家（TapPay 後台另外開通），沒設商家就不顯示
     ...(on.has("linepay") && env.TAPPAY_MERCHANT_ID_LINEPAY?.trim() ? { linePay: true as const } : {}),
