@@ -1,7 +1,7 @@
 # ParkDodo V2：專案需求與目前狀態（每次工作前先讀）
 
 > 這份是唯一的「目前狀態總表」。對話很長時會忘記細節，**以這份為準**；有變動就更新這份。
-> 最後更新：2026-12-24 10:30（沙鹿進度見「十三」，12/24 凌晨補充在「十四」）
+> 最後更新：2026-12-24 22:40（沙鹿進度見「十三」「十四」，12/24 白天到晚上的變動在「十五」）
 
 ## 一、溝通與工作規則
 - **一律用繁體中文回覆**，用詞以業主看得懂為準（業主不是工程師）。
@@ -268,3 +268,28 @@ PAYUNI_METHODS=Credit,ApplePay,GooglePay,SamsungPay,LinePay,JKoPay、ALERTS=on�
 - **操作方式教訓**：本對話綁在業主 Mac，從 IPC 送訊息也不會改綁；透過 Mac 遠端桌面（Windows App）操作 IPC 不穩（打字變亂碼、剪貼簿時有時無、點擊被拒）。
   **要直接操作 IPC，請在該 IPC 的 Claude 桌面版開新對話**（南屯即如此）。
 - 安全：沙鹿兩部柵欄各自獨立（相機網頁開門實測正常）；未切正式模式。業主同意開閘測試（會自動關），但要先看得到車道畫面。
+
+## 十五、12/24 白天～晚上（PR #84–#93）
+### 金流 TapPay（正式環境已上線：信用卡商家 tppf_62171653_5808001）
+- **街口正式商家 62171653_00001**（TW_JKO_PAY，業主 12/24 建立；街口 Store ID 已更新）：deploy-prod.yml 預設 TAPPAY_WALLETS=jkopay、TAPPAY_MERCHANT_ID_JKOPAY=62171653_00001（PR #85）。尚未做真實 20 元街口測試。
+- **每日對帳＋退款連動發票（PR #84，部署 #32）**：每天台北 13:30 後 cron 比對 TapPay 近 3 天交易，偵測退款 → 訂單改 refunded／partially_refunded → 發票全額同期作廢（f0501）或折讓（g0401），寄報告到 service@；後台「電子發票」頁有「TapPay 每日對帳」與「立即對帳」。⚠️ f0501／g0401 尚未對真光貿實送過（g0401 欄位依文件推定）。
+- **LINE Pay 線上付款**：業主 12/24 申請中；開通後把 TapPay 正式 LINE Pay 商家 ID 設 PROD_TAPPAY_MERCHANT_ID_LINEPAY、PROD_TAPPAY_WALLETS 加 linepay，部署即出現（官方圖示已放好）。
+- **Apple Pay（走 TapPay 代申請，不需 Apple 開發者帳號）**：12/24 TapPay Portal「支付管理 → Apple Pay On The Web」已登記 pay.parkdodo.tw，取得 TapPay 商家識別碼（非 merchant. 開頭，Portal 可查）；
+  驗證檔在 public/.well-known/apple-developer-merchantid-domain-association（PR #92，部署 #38）；middleware 開放 /.well-known/（PR #91）；程式接受 TapPay 識別碼（PR #93，**尚未部署**）。
+  **正式環境待辦**：業主聯絡 TapPay 客服 →「開通設置 → Apple Pay on The Web」送審（**先問費用，勾收費聲明即開始計費**）→ 通過後設 PROD_TAPPAY_APPLE_MERCHANT_ID、PROD_TAPPAY_WALLETS=jkopay,applepay → 部署。審核通過前不要開（按鈕會出現但付不了）。
+- 測試付款 TST-0032（南屯 20 元真卡）刻意不退款；其發票待南屯光貿開通後補開，不要標「不開立」。
+### 電子發票（光貿）
+- **沙鹿正式開立已啟用**：Secret Manager amego-keys 已存沙鹿 61082892 的 App Key（業主 Cloud Shell 執行 gcp-amego-keys.sh）、GitHub Variable PROD_AMEGO_SECRETS=on、部署 #34；
+  12/24 20:35 `/api/einvoice/check`：沙鹿「正常」（光貿接受金鑰與 IP 35.185.169.211）、南屯「未啟用」。
+- ⚠️ gcp-amego-keys.sh 每次會**整組取代**：南屯開通後要重跑並**兩站金鑰一起輸入**。
+### 繳費頁 pay.parkdodo.tw（部署 #35–#37）
+- 移除「收費方式」卡片（兩站日後可能不同費率）；免費結果頁不再列「免費時段」。
+- **品牌版（業主 12/24「OK 上線」，PR #90）**：深色品牌色塊＋標語「輸入車牌，手機付款，出場不用停／30 秒完成繳費，柵欄自動開啟」、白卡浮起、車牌樣式輸入框、按鈕「查詢停車費」、三步驟、「多元支付」方塊圖示。
+- 付款方式圖示：有官方標誌檔就用（public/pay-logos/<key>.svg|png），沒有用品牌色字樣。已放：jkopay.svg（街口官方紅方塊，取自 img.jkos.com.tw）、linepay.png（LINE Pay 官方直式，取自 developers-pay.line.me）。
+  只顯示「已開通」的付款方式（provider.methodLabels()），LINE Pay 未開通不會出現。
+- 費率聯動（PR #87）：補登試算、繳費頁、官網價目都讀資料庫目前費率（src/lib/billing/publicRate.ts）。
+### 後台
+- 「場站與設備」頁仍是示範資料（顯示沙鹿「待配對」、南屯 52 格都是假的）；工控機真實狀態看「即時監控」（12/24 20:47 兩站四車道都在線）。改成真實資料列入待辦。
+### 其他
+- 英文公司名建議：ParkDodo Co., Ltd.（業主未定案）。Google Workspace 不申請（會動到 Gandi 信箱 MX）。
+- 繳費 QR Code 圖檔（pay.parkdodo.tw/pay，標示可用付款方式）已做；LINE Pay、街口正式可用前不要印。
