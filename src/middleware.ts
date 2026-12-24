@@ -11,7 +11,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // /api/edge/ 由工控機的裝置金鑰驗證（不用門禁帳密）
 // /api/cron/ 由 CRON_SECRET 驗證（Cloud Scheduler 呼叫）
 // /.well-known/ 放 Apple Pay 網域驗證檔（public/.well-known/），Apple／TapPay 要能直接讀到
-const OPEN_PATHS = ["/api/payments/payuni/notify", "/api/payments/payuni/return", "/api/edge/", "/api/cron/", "/.well-known/"];
+// /pay-logos/ 繳費頁的付款方式圖示（正式站門禁原本會擋，車主手機看到破圖）
+const OPEN_PATHS = ["/api/payments/payuni/notify", "/api/payments/payuni/return", "/api/edge/", "/api/cron/", "/.well-known/", "/pay-logos/"];
 // 正式站（ADMIN_GATE）額外公開給車主的路徑
 const PUBLIC_PATHS = ["/pay", "/join", "/api/pay/", "/api/payments/", "/api/members/", "/api/tax-id/", "/robots.txt",
   "/privacy", "/refund", "/terms"];
