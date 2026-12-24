@@ -97,7 +97,7 @@ export async function logout(token: string | undefined) {
 
 export interface AccountUser extends Principal { label: string; email: string }
 
-const ROLE_LABEL: Partial<Record<RoleCode, string>> = { hq_admin: "總部管理員", hq_ops: "總部營運", hq_support: "總部客服", hq_finance: "總部財務" };
+const ROLE_LABEL: Partial<Record<RoleCode, string>> = { hq_admin: "總部管理員", hq_ops: "營運主管", hq_support: "現場值班", hq_finance: "財務" };
 
 /** 已通過兩步驟驗證的登入者；沒有或已失效回傳 null */
 export async function sessionUser(token: string | undefined): Promise<AccountUser | null> {
@@ -118,7 +118,8 @@ export async function sessionUser(token: string | undefined): Promise<AccountUse
   const first = rows[0];
   return {
     id: first.id, name: first.display_name, email: first.email,
-    isHq: rows.some((r) => r.org_type === "hq"), bindings,
+    // 只管單一站點的人不算「總部全區」，只看得到自己的站
+    isHq: rows.some((r) => r.org_type === "hq" && !r.site_code), bindings,
     label: ROLE_LABEL[bindings[0]?.role] ?? "後台帳號",
   };
 }

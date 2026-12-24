@@ -9,6 +9,9 @@ import {
   can, canManageRoles, customRoles, grantableRoles, grantableSiteScope, HQ_ONLY, isCustomRole, ORG_TYPE_LABELS, PERMISSION_LABELS, roleByCode, ROLES, type OrgType,
 } from "@/lib/permissions";
 import { InviteButton, type InviteOrg } from "./InviteButton";
+import { StaffAccounts } from "./StaffAccounts";
+import { accountsMode } from "@/lib/accounts/server";
+import { listStaffAccounts, STAFF_ROLES, staffSites } from "@/lib/accounts/admin";
 
 export const metadata: Metadata = { title: "帳號權限" };
 export const dynamic = "force-dynamic";
@@ -19,6 +22,20 @@ export default async function AccountsPage() {
   const user = await getCurrentUser();
   if (!can(user, "user.manage_org")) {
     return <Forbidden title="沒有帳號管理權限" message="帳號由你所屬組織的管理員建立與指派角色。需要調整權限，請聯絡你的管理員。" />;
+  }
+  if (accountsMode()) {
+    const [rows, staffSiteList] = await Promise.all([listStaffAccounts(), staffSites()]);
+    return (
+      <main className="pd-main">
+        <header className="pd-page-head">
+          <div>
+            <nav aria-label="路徑" className="pd-label"><Link href="/console">營運總覽</Link> ／ 帳號權限</nav>
+            <h1 className="pd-page-title">帳號權限</h1>
+          </div>
+        </header>
+        <StaffAccounts rows={rows} roles={STAFF_ROLES.map((r) => ({ ...r }))} sites={staffSiteList} meId={user.id} />
+      </main>
+    );
   }
   const [accounts, orgs, sites, audit] = await Promise.all([getAccounts(user), getOrganizations(user), getSiteRecords(user), getAuditEntries(user)]);
   const orgName = (id: string) => orgs.find((o) => o.id === id)?.name ?? "—";
@@ -54,6 +71,9 @@ export default async function AccountsPage() {
         </div>
       </header>
 
+      <p role="note" style={{ margin: "0 0 12px", padding: "10px 14px", borderRadius: 10, background: "var(--pd-warn-tint)", color: "var(--pd-warn-ink)" }}>
+        ⚠️ 示範資料：這頁的帳號與「邀請帳號」不會真的建立、不會寄信，重新部署後會消失。啟用個人帳號（Google 登入）後才是真實資料。
+      </p>
       <section aria-label="帳號清單" className="pd-card" style={{ padding: 0, overflow: "hidden" }}>
         <div className="pd-table-wrap">
           <table className="pd-table">

@@ -24,3 +24,12 @@ export const sendAlertMail: SendMail = async (m) => {
   await t.sendMail({ from: cfg.from, to: cfg.to, subject: m.subject, text: m.text });
   return true;
 };
+
+/** 寄給指定收件人（例如後台帳號開通通知） */
+export async function sendMailTo(to: string, m: Mail): Promise<boolean> {
+  const cfg = mailConfig();
+  if (!cfg.pass) { console.warn("[mail] 未設定 SMTP_PASS，不寄信：", m.subject); return false; }
+  const t = nodemailer.createTransport({ host: cfg.host, port: cfg.port, secure: cfg.port === 465, auth: { user: cfg.user, pass: cfg.pass } });
+  await t.sendMail({ from: cfg.from.replace("系統通知", "後台"), to, subject: m.subject, text: m.text });
+  return true;
+}
