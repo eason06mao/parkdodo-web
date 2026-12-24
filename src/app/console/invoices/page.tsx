@@ -7,6 +7,8 @@ import { einvoiceSites } from "@/lib/einvoice/sites";
 import { listUnissued } from "@/lib/einvoice/pending";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { VoidButton } from "./VoidButton";
+import { ReconcileButton } from "./ReconcileButton";
+import { pool } from "@/lib/db";
 
 export const metadata: Metadata = { title: "發票待開" };
 export const dynamic = "force-dynamic";
@@ -19,6 +21,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const rows = live ? await listUnissued(sites.map((s) => s.code), site || undefined) : [];
   const enabled = einvoiceSites();
   const total = rows.reduce((a, r) => a + r.amount, 0);
+  const runs = live ? (await pool().query("SELECT run_date::text AS day, ran_at, ok, summary FROM reconcile_runs ORDER BY run_date DESC LIMIT 7").catch(() => ({ rows: [] }))).rows : [];
   return (
     <main className="pd-main">
       <header className="pd-page-head">
@@ -64,6 +67,35 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   <td><VoidButton id={r.id} label={`${r.plate} ${formatMoney(r.amount)}`} /></td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <h2 className="pd-section-title" style={{ margin: 0 }}>TapPay 每日對帳</h2>
+        <p className="pd-label" style={{ margin: 0 }}>
+          每天下午 1:30 後自動比對最近 3 天的 TapPay 交易、系統訂單與發票，結果寄到 service@parkdodo.tw。
+          在 TapPay 後台退款後，系統會自動處理發票：同一期全額退款 → 作廢；部分退款或跨期 → 開折讓單；還沒開的發票 → 改金額或不開立。
+        </p>
+        {live && <ReconcileButton />}
+        <div className="pd-table-wrap">
+          <table className="pd-table">
+            <thead><tr><th>日期</th><th>結果</th><th className="pd-num">TapPay 筆數</th><th className="pd-num">退款</th><th>需要處理</th></tr></thead>
+            <tbody>
+              {runs.length === 0 && <tr><td colSpan={5} style={{ textAlign: "center", padding: 20, color: "var(--pd-muted)" }}>還沒有對帳紀錄</td></tr>}
+              {runs.map((r) => {
+                const s = r.summary ?? {};
+                const issues: string[] = s.issues ?? (s.error ? [`對帳失敗：${s.error}`] : []);
+                return (
+                  <tr key={r.day}>
+                    <td>{r.day}</td>
+                    <td>{r.ok ? (issues.length ? "⚠️ 有異常" : "✅ 正常") : "❌ 失敗"}</td>
+                    <td className="pd-num">{s.tappayCount ?? "—"}</td>
+                    <td className="pd-num">{s.refundsDetected?.length ?? "—"}</td>
+                    <td style={{ maxWidth: 420 }}>{issues.length ? issues.slice(0, 5).map((x, i) => <div key={i} className="pd-label">{x}</div>) : "—"}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

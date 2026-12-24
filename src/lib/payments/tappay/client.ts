@@ -139,6 +139,30 @@ export async function payByPrime(cfg: TappayConfig, i: PayByPrimeInput): Promise
 export interface TradeRecord {
   rec_trade_id: string; order_number: string; bank_transaction_id: string; amount: number;
   record_status: number; bank_result_code?: string; bank_result_msg?: string; acquirer?: string; payment_method?: string;
+  /** 已退款金額（部分或全額退款後才有） */
+  refund_amount?: number;
+  /** 交易時間（毫秒） */
+  time?: number;
+}
+
+/**
+ * Record API：列出一段時間內的所有交易（對帳用，自動翻頁，每頁 200 筆、最多 20 頁）。
+ * 時間範圍最長 90 天，結束時間不可放未來時間。
+ */
+export async function listRecords(cfg: TappayConfig, startMs: number, endMs: number): Promise<TradeRecord[]> {
+  const out: TradeRecord[] = [];
+  for (let page = 0; page < 20; page++) {
+    const d = await call(cfg, "transaction/query", {
+      records_per_page: 200, page, filters: { time: { start_time: startMs, end_time: endMs } },
+      order_by: { attribute: "time", is_descending: false },
+    });
+    const status = Number(d.status);
+    if (status !== 0 && status !== 2) throw new Error(`TapPay 查詢失敗 ${status}：${String(d.msg ?? "")}`);
+    const list = Array.isArray(d.trade_records) ? (d.trade_records as TradeRecord[]) : [];
+    out.push(...list);
+    if (status === 2 || list.length < 200) break;      // 2＝End of list（最後一頁）
+  }
+  return out;
 }
 
 /**

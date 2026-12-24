@@ -24,6 +24,8 @@ const plate = `T${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
 const plate2 = `U${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
 const plate3 = `M${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
 const plate4 = `ES${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`;
+const plate5 = `R${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
+const plate6 = `Q${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
 
 async function db() { return (await import("../../src/lib/db")).pool(); }
 async function newSession(p: string, minutesAgo: number, type = "transient") {
@@ -48,7 +50,7 @@ async function notify(orderNo: string, amount: number, tradeNo: string) {
 after(async () => {
   if (!url) return;
   const p = await db();
-  for (const pl of [plate, plate2, plate3, plate4]) {
+  for (const pl of [plate, plate2, plate3, plate4, plate5, plate6]) {
     const s = (await p.query("SELECT id FROM parking_sessions WHERE plate_no = $1", [pl])).rows.map((r) => r.id);
     if (!s.length) continue;
     await p.query("DELETE FROM invoice_records WHERE payment_order_id IN (SELECT id FROM payment_orders WHERE session_id = ANY($1))", [s]);
@@ -325,4 +327,75 @@ test("繳費頁搜尋：省略 -、只打數字選車、辨識混淆", { skip },
   const anyRef = await pay.quoteBySessionRef(both, sid);
   assert.equal(anyRef.kind, "pay");
   await assert.rejects(() => pay.searchByPlate("TXG002", plate4), /找不到/, "只查沙鹿時找不到南屯的車");
+});
+
+test("TapPay 對帳：偵測退款 → 同期全額作廢、部分退款開折讓；兩邊對不上會列出來（12/24）", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { issueInvoices } = await import("../../src/lib/einvoice/issuer");
+  const { reconcileOnce, reportText } = await import("../../src/lib/payments/reconcile");
+  const p = await db();
+  // 兩張已付款的 TapPay（測試環境）訂單，發票開在光貿測試公司
+  const paid: { orderNo: string; amount: number }[] = [];
+  for (const pl of [plate5, plate6]) {
+    await newSession(pl, 135);
+    const q = await pay.quoteByPlate("TXG001", pl);
+    if (q.kind !== "pay") throw new Error("應該要付款");
+    const co = await pay.checkout({ quoteId: q.quoteId, invoice: { kind: "donate", loveCode: "919" }, memberId: null, origin: "https://pd.example" });
+    assert.equal((await notify(co.orderNo, q.amount, `T-${pl}`)).status, 200);
+    const acc = (await p.query(
+      `INSERT INTO payment_provider_accounts (owner_org_id, provider, environment, merchant_no, credentials_ref, status)
+       SELECT org_id, 'tappay', 'sandbox', 'TEST-EINV', 'test', 'active' FROM payment_orders WHERE order_no = $1
+       ON CONFLICT (provider, environment, merchant_no) DO UPDATE SET status = 'active' RETURNING id`, [co.orderNo])).rows[0].id;
+    await p.query("UPDATE payment_orders SET provider_account_id = $2 WHERE order_no = $1", [co.orderNo, acc]);
+    paid.push({ orderNo: co.orderNo, amount: q.amount });
+  }
+  const calls: { path: string; data: unknown }[] = [];
+  let n = 0;
+  const fake = (async (url: string, init: RequestInit) => {
+    const f = new URLSearchParams(String(init.body));
+    calls.push({ path: new URL(url).pathname, data: JSON.parse(f.get("data")!) });
+    n++;
+    return new Response(JSON.stringify({ code: 0, msg: "", invoice_number: `RR${String(n).padStart(8, "0")}`, random_number: "1234" }));
+  }) as unknown as typeof fetch;
+  for (const o of paid) await issueInvoices({ orderNo: o.orderNo }, fake);
+  const inv = async (orderNo: string) => (await p.query(
+    "SELECT status, amount, allowance_amount, allowance_numbers, invoice_no FROM invoice_records WHERE idempotency_key = $1", [`inv-${orderNo}`])).rows[0];
+  assert.equal((await inv(paid[0].orderNo)).status, "issued");
+
+  const [a, b] = paid;
+  const cfg = { env: "sandbox", partnerKey: "x", merchantId: "x", appId: "1", appKey: "x", threeDS: true } as const;
+  const list = (async () => [
+    { rec_trade_id: "R1", order_number: a.orderNo, bank_transaction_id: a.orderNo, amount: a.amount, record_status: 3, refund_amount: a.amount },
+    { rec_trade_id: "R2", order_number: b.orderNo, bank_transaction_id: b.orderNo, amount: b.amount, record_status: 2, refund_amount: 20 },
+    { rec_trade_id: "R3", order_number: "PDZZZZZZZZZZ", bank_transaction_id: "x", amount: 99, record_status: 1 },
+    { rec_trade_id: "R4", order_number: "OTHERSHOP1", bank_transaction_id: "x", amount: 5, record_status: 1 },
+  ]) as never;
+  calls.length = 0;
+  const r = await reconcileOnce(cfg, { list, fetchImpl: fake, now: Date.now() + 15 * 60_000 });
+  assert.deepEqual(r.refundsDetected.map((x) => x.refunded).sort((x, y) => x - y), [20, a.amount].sort((x, y) => x - y));
+  assert.equal(r.invoices.voided, 1, "同期全額退款 → 作廢");
+  assert.equal(r.invoices.allowance, 1, "部分退款 → 折讓");
+  assert.ok(r.issues.some((x) => x.includes("PDZZZZZZZZZZ")), "TapPay 有、系統沒有 → 列出");
+  assert.ok(!r.issues.some((x) => x.includes("OTHERSHOP1")), "不是本系統的訂單編號不比對");
+  const voidCall = calls.find((c) => c.path === "/json/f0501");
+  assert.deepEqual(voidCall?.data, [{ CancelInvoiceNumber: (await inv(a.orderNo)).invoice_no, CancelReason: "全額退款" }]);
+  const g = calls.find((c) => c.path === "/json/g0401")?.data as { AllowanceType: number; TotalAmount: number; TaxAmount: number; ProductItem: { OriginalInvoiceNumber: string }[] }[];
+  assert.equal(g[0].AllowanceType, 2);
+  assert.equal(g[0].TotalAmount + g[0].TaxAmount, 20, "折讓含稅 20 元＝未稅＋稅額");
+  assert.equal(g[0].ProductItem[0].OriginalInvoiceNumber, (await inv(b.orderNo)).invoice_no);
+  assert.equal((await inv(a.orderNo)).status, "voided");
+  const ib = await inv(b.orderNo);
+  assert.equal(ib.status, "allowance"); assert.equal(Number(ib.allowance_amount), 20); assert.equal(ib.allowance_numbers.length, 1);
+  const st = (await p.query("SELECT order_no, status, refunded_amount FROM payment_orders WHERE order_no = ANY($1) ORDER BY order_no", [[a.orderNo, b.orderNo]])).rows;
+  assert.deepEqual(new Set(st.map((x) => x.status)), new Set(["refunded", "partially_refunded"]));
+
+  // 重跑：不重複作廢／折讓
+  calls.length = 0;
+  const r2 = await reconcileOnce(cfg, { list, fetchImpl: fake, now: Date.now() + 15 * 60_000 });
+  assert.equal(r2.refundsDetected.length, 0);
+  assert.equal(calls.length, 0, "已處理的退款不再送光貿");
+  assert.match(reportText(r).subject, /每日對帳/);
+  const audits = Number((await p.query("SELECT count(*) FROM audit_logs WHERE actor_id = 'tappay-reconcile' AND reason LIKE ANY($1)", [[`%${a.orderNo}%`, `%${b.orderNo}%`]])).rows[0].count);
+  assert.ok(audits >= 2, "退款與發票處理都有稽核紀錄");
+  await p.query("UPDATE invoice_records SET invoice_no = NULL WHERE idempotency_key = ANY($1)", [[`inv-${a.orderNo}`, `inv-${b.orderNo}`]]);
 });
