@@ -39,28 +39,29 @@ function submitForm(action: string, fields: Record<string, string>) {
 
 const normalizePlate = (s: string) => s.toUpperCase().replace(/\s/g, "");
 
-/** 付款方式小標誌（品牌色字樣，與付款步驟的按鈕一致；不使用官方商標圖） */
+/** 付款方式圖示：有官方標誌檔（public/pay-logos/<key>.svg 或 .png）就用圖，沒有就用品牌色字樣 */
 const METHOD_BADGE = [
-  { name: "信用卡", badge: "卡", color: "#2F6F6A" },
-  { name: "LINE Pay", badge: "LINE", color: "#06C755" },
-  { name: "街口支付", badge: "街口", color: "#E50012" },
-  { name: "Apple Pay", badge: "Pay", color: "#111111" },
-  { name: "Google Pay", badge: "G", color: "#4285F4" },
+  { name: "信用卡", key: "creditcard", badge: "信用卡", color: "#2F6F6A" },
+  { name: "LINE Pay", key: "linepay", badge: "LINE Pay", color: "#06C755" },
+  { name: "街口支付", key: "jkopay", badge: "街口", color: "#E50012" },
+  { name: "Apple Pay", key: "applepay", badge: "Apple Pay", color: "#111111" },
+  { name: "Google Pay", key: "googlepay", badge: "G Pay", color: "#4285F4" },
 ];
 
-export function PayFlow({ rates, logoUrl, banner, methodNames, providerLabel, providerNotice }: {
+export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {}, providerLabel, providerNotice }: {
   /** 收費標準（資料庫目前生效的費率，後台改了就跟著變） */
   rates: PublicRates;
   logoUrl: string | null; banner: string | null;
   /** 付款頁會出現的付款方式（依目前使用的金流設定） */
   methodNames: string[];
+  /** 已放進 public/pay-logos 的官方標誌：key → 網址 */
+  methodLogos?: Record<string, string>;
   /** 目前使用的金流名稱，例：「TapPay」 */
   providerLabel: string;
   /** 金流要求付款頁出現的告知文字（例如 TapPay） */
   providerNotice?: string;
 }) {
   const [step, setStep] = useState<Step>("plate");
-  const RATE = rates.common;
   /** 這台車所在站的費率（不同站付款後離場時間可能不同） */
   const siteRate = (siteName?: string | null) => (siteName && rates.bySite[siteName]) || rates.common;
   const [viaChoose, setViaChoose] = useState(false);
@@ -194,7 +195,7 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, providerLabel, pr
     if (noPay.kind === "free") return shell(
       <ResultView tone="soft" title="目前免費，不用繳費" plate={p} timeLabel="免費到這個時間" time={noPay.validUntil ? fmtTime(noPay.validUntil) : undefined}
         timeNote="請盡速離場，超過後從入場起計費"
-        rows={[...(noPay.entryAt ? [["入場時間", fmtTime(noPay.entryAt)] as [string, string]] : []), ["免費時段", `${RATE.freeMinutes} 分鐘`]]} onDone={restart} />);
+        rows={[...(noPay.entryAt ? [["入場時間", fmtTime(noPay.entryAt)] as [string, string]] : [])]} onDone={restart} />);
     if (noPay.kind === "paid") return shell(
       <ResultView tone="done" title="已完成繳費" plate={p} timeLabel="請在這個時間前離場" time={noPay.validUntil ? fmtTime(noPay.validUntil) : undefined}
         timeNote="柵欄會自動開啟，一路順風" rows={[]} onDone={restart} />);
@@ -225,22 +226,17 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, providerLabel, pr
             {error && <p role="alert" className="pp-err">{error}</p>}
             <button type="submit" className="pp-btn" disabled={busy}>{busy ? "查詢中…" : "下一步"}</button>
           </form>
-          <section className="pp-card">
-            <h2 className="pp-h">收費方式</h2>
-            <div className="pp-tiles">
-              <div className="pp-tile"><b>{RATE.freeMinutes} 分</b><span>免費</span></div>
-              <div className="pp-tile"><b>{RATE.unitPrice} 元</b><span>每 {RATE.unitMinutes} 分</span></div>
-              <div className="pp-tile">{RATE.dailyCap ? <><b style={{ color: "var(--pp-red)" }}>{RATE.dailyCap} 元</b><span>{RATE.capHours} 小時上限</span></> : <><b>不設</b><span>上限</span></>}</div>
-            </div>
-            <p className="pp-fine" style={{ marginTop: 10 }}>超過免費時間從入場起算；付款後 {rates.graceText} 分鐘內離場{rates.graceText.includes("–") ? "（依停車場）" : ""}，柵欄自動開啟。本場無現金交易。</p>
-          </section>
           {methodNames.length > 0 && (
             <section className="pp-card">
               <h2 className="pp-h">付款方式</h2>
-              <div className="pp-chips">{methodNames.map((m) => {
+              <div className="pp-logos">{methodNames.map((m) => {
                 const b = METHOD_BADGE.find((x) => m.startsWith(x.name));
-                return <span key={m} className="pp-chip pp-chip--method">{b && <span className="pp-chip-badge" style={{ background: b.color }} aria-hidden>{b.badge}</span>}{m}</span>;
+                const src = b && methodLogos[b.key];
+                return src
+                  ? <span key={m} className="pp-logo" title={m}><img src={src} alt={m} /></span>
+                  : <span key={m} className="pp-logo pp-logo--text" title={m} style={{ background: b?.color ?? "var(--pp-teal)" }}>{b?.badge ?? m}</span>;
               })}</div>
+              <p className="pp-fine" style={{ marginTop: 10 }}>本場無現金交易，付款完成後柵欄自動開啟。</p>
             </section>
           )}
         </>
