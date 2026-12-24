@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { loadPublicRates } from "@/lib/billing/publicRate";
 import { activeProvider } from "@/lib/payments/provider";
-import { COMPANY, RATE } from "@/lib/siteContent";
+import { COMPANY, RATE as STATIC_RATE } from "@/lib/siteContent";
 
 export const metadata: Metadata = { title: "服務條款" };
 // 金流服務商依環境設定（PAYMENT_PROVIDER）顯示，所以每次讀取時產生
 export const dynamic = "force-dynamic";
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  // 收費標準讀後台目前生效的費率（後台改了就跟著變）；月租仍用 siteContent
+  const live = await loadPublicRates();
+  const RATE = { ...live.common, graceMinutes: live.graceText, monthlyPrice: STATIC_RATE.monthlyPrice };
   return (
     <article className="site-wrap site-doc">
       <h1>服務條款</h1>

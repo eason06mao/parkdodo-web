@@ -5,7 +5,7 @@
 //   完整車牌只有一台 → 直接到 3；免費時間內／月租／已付款 → 直接顯示結果。
 import { useEffect, useState } from "react";
 import { validateInvoice, type InvoiceChoice } from "@/lib/invoice";
-import { RATE } from "@/lib/siteContent";
+import type { PublicRates } from "@/lib/billing/publicRate";
 import { useTaxName } from "@/lib/useTaxName";
 import { TaxHint } from "@/components/TaxHint";
 import { TappayCard, type TappaySetup } from "./TappayCard";
@@ -48,7 +48,9 @@ const METHOD_BADGE = [
   { name: "Google Pay", badge: "G", color: "#4285F4" },
 ];
 
-export function PayFlow({ logoUrl, banner, methodNames, providerLabel, providerNotice }: {
+export function PayFlow({ rates, logoUrl, banner, methodNames, providerLabel, providerNotice }: {
+  /** 收費標準（資料庫目前生效的費率，後台改了就跟著變） */
+  rates: PublicRates;
   logoUrl: string | null; banner: string | null;
   /** 付款頁會出現的付款方式（依目前使用的金流設定） */
   methodNames: string[];
@@ -58,6 +60,9 @@ export function PayFlow({ logoUrl, banner, methodNames, providerLabel, providerN
   providerNotice?: string;
 }) {
   const [step, setStep] = useState<Step>("plate");
+  const RATE = rates.common;
+  /** 這台車所在站的費率（不同站付款後離場時間可能不同） */
+  const siteRate = (siteName?: string | null) => (siteName && rates.bySite[siteName]) || rates.common;
   const [viaChoose, setViaChoose] = useState(false);
   const [tappay, setTappay] = useState<TappaySetup | null>(null);
   const [plate, setPlate] = useState("");
@@ -200,7 +205,7 @@ export function PayFlow({ logoUrl, banner, methodNames, providerLabel, providerN
   // ===== 付款完成（本機模擬）；正式付款完成在 /pay/result =====
   if (step === "done" && quote) return shell(
     <ResultView tone="done" title="繳費完成" plate={shownPlate ?? quote.plate} timeLabel="請在這個時間前離場"
-      time={fmtTime(new Date(Date.now() + RATE.graceMinutes * 60_000))} timeNote="柵欄會自動開啟，一路順風"
+      time={fmtTime(new Date(Date.now() + siteRate(quote.siteName).graceMinutes * 60_000))} timeNote="柵欄會自動開啟，一路順風"
       rows={[["已付金額", `${quote.amount} 元`], ["付款時間", fmtTime(new Date())]]} onDone={restart} />);
 
   return shell(
@@ -225,9 +230,9 @@ export function PayFlow({ logoUrl, banner, methodNames, providerLabel, providerN
             <div className="pp-tiles">
               <div className="pp-tile"><b>{RATE.freeMinutes} 分</b><span>免費</span></div>
               <div className="pp-tile"><b>{RATE.unitPrice} 元</b><span>每 {RATE.unitMinutes} 分</span></div>
-              <div className="pp-tile"><b style={{ color: "var(--pp-red)" }}>{RATE.dailyCap} 元</b><span>{RATE.capHours} 小時上限</span></div>
+              <div className="pp-tile">{RATE.dailyCap ? <><b style={{ color: "var(--pp-red)" }}>{RATE.dailyCap} 元</b><span>{RATE.capHours} 小時上限</span></> : <><b>不設</b><span>上限</span></>}</div>
             </div>
-            <p className="pp-fine" style={{ marginTop: 10 }}>超過免費時間從入場起算；付款後 {RATE.graceMinutes} 分鐘內離場，柵欄自動開啟。本場無現金交易。</p>
+            <p className="pp-fine" style={{ marginTop: 10 }}>超過免費時間從入場起算；付款後 {rates.graceText} 分鐘內離場{rates.graceText.includes("–") ? "（依停車場）" : ""}，柵欄自動開啟。本場無現金交易。</p>
           </section>
           {methodNames.length > 0 && (
             <section className="pp-card">
@@ -335,7 +340,7 @@ export function PayFlow({ logoUrl, banner, methodNames, providerLabel, providerN
             {busy ? "處理中…" : <>付款 <span className="pp-num">{quote.amount}</span> 元</>}
           </button>
           {methodNames.length > 0 && <p className="pp-fine" style={{ textAlign: "center" }}>可使用 {methodNames.join("、")}</p>}
-          <div className="pp-note">付款後請在 <b>{RATE.graceMinutes} 分鐘內</b>離場，柵欄會自動開啟</div>
+          <div className="pp-note">付款後請在 <b>{siteRate(quote.siteName).graceMinutes} 分鐘內</b>離場，柵欄會自動開啟</div>
           {providerNotice ? <p className="pp-fine">🔒 {providerNotice}</p> : <p className="pp-fine">付款由{providerLabel}處理。</p>}
         </>
       )}

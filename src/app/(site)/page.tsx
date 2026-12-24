@@ -1,14 +1,18 @@
 import Link from "next/link";
+import { loadPublicRates } from "@/lib/billing/publicRate";
 import { Icon } from "@/components/Icon";
 import { activeProvider } from "@/lib/payments/provider";
-import { COMPANY, MONTHLY, RATE, REFUND, SITES } from "@/lib/siteContent";
+import { COMPANY, MONTHLY, RATE as STATIC_RATE, REFUND, SITES } from "@/lib/siteContent";
 import { LaneArt } from "./LaneArt";
 import { orTodo, Todo } from "./Todo";
 
 // 付款方式依正式站設定（PAYUNI_METHODS）即時顯示
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
+export default async function HomePage() {
+  // 收費標準讀後台目前生效的費率（後台改了就跟著變）；月租仍用 siteContent
+  const live = await loadPublicRates();
+  const RATE = { ...live.common, graceMinutes: live.graceText, monthlyPrice: STATIC_RATE.monthlyPrice };
   const methods = activeProvider().methodLabels();
   const firstUnit = `${RATE.freeMinutes + 1}–${RATE.unitMinutes} 分鐘`;
   return (
