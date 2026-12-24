@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { accountsMode } from "@/lib/accounts/server";
 import { Icon } from "@/components/Icon";
 import { LoginForm } from "@/components/LoginForm";
+import { GoogleLoginPanel } from "@/components/GoogleLoginPanel";
+import { googleConfigured } from "@/lib/accounts/google";
 
 export const metadata: Metadata = { title: "登入" };
 export const dynamic = "force-dynamic";
@@ -33,7 +35,7 @@ export default function LoginPage() {
       </section>
 
       <section style={{ flex: "1 1 420px", display: "flex", alignItems: "center", justifyContent: "center", padding: "clamp(24px, 6vw, 72px)" }}>
-        <Suspense><LoginForm accounts={accountsMode()} /></Suspense>
+        <Suspense>{accountsMode() && googleConfigured() ? <GoogleLoginPanel /> : <LoginForm accounts={accountsMode()} />}</Suspense>
       </section>
     </div>
   );

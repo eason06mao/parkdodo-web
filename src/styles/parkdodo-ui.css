@@ -157,6 +157,7 @@ a:hover { color: var(--pd-accent-hover); }
 .pd-btn--danger { background: var(--pd-danger); border-color: var(--pd-danger); color: #FFF; }
 .pd-btn--block { width: 100%; }
 .pd-btn--lg { min-height: var(--pd-touch-mobile); font-size: 16px; border-radius: var(--pd-r-lg); }
+.pd-btn--sm { min-height: 32px; padding: 0 10px; font-size: 13px; }
 .pd-btn[disabled] { opacity: .5; cursor: not-allowed; }
 
 /* 分段切換（日／週／月／季） */

@@ -87,6 +87,11 @@ jobs:
           TAPPAY_3DS: ${{ vars.PROD_TAPPAY_3DS }}
           AUTH_SECRETS: ${{ vars.PROD_AUTH_SECRETS }}
           AUTH_ACCOUNTS: ${{ vars.PROD_AUTH_ACCOUNTS }}
+          # 後台「用 Google 登入」：OAuth 用戶端 ID（公開）放 Variables；密鑰用 scripts/gcp-admin-google-secret.sh 存進 Secret Manager 後設 PROD_ADMIN_GOOGLE=on
+          ADMIN_GOOGLE: ${{ vars.PROD_ADMIN_GOOGLE }}
+          ADMIN_GOOGLE_CLIENT_ID: ${{ vars.PROD_ADMIN_GOOGLE_CLIENT_ID }}
+          # 第一個總部管理員（不用開通即可用 Google 登入，登入後自動建立）
+          AUTH_BOOTSTRAP_ADMINS: ${{ vars.PROD_AUTH_BOOTSTRAP_ADMINS || 'eason.mao06@gmail.com' }}
           # 測試環境（sandbox）沒設 Variables 時：預設開 LINE Pay、街口，用 TapPay 給的測試商家（商家代號是公開資訊）
           # 正式環境預設開街口（12/24 TapPay 正式街口商家 62171653_00001，Store ID 743fae7e…；LINE Pay 線上付款尚未開通）
           TAPPAY_WALLETS: ${{ vars.PROD_TAPPAY_WALLETS || ((vars.PROD_TAPPAY_ENV || 'sandbox') == 'sandbox' && 'linepay,jkopay' || 'jkopay') }}
@@ -123,6 +128,11 @@ jobs:
           if [ "$(echo "$AUTH_ACCOUNTS" | tr -d ' ')" = "on" ]; then
             [ "$(echo "$AUTH_SECRETS" | tr -d " ")" = "on" ] || { echo "::error::PROD_AUTH_ACCOUNTS=on 需要先設 PROD_AUTH_SECRETS=on"; exit 1; }
             ENVS="$ENVS@AUTH_ACCOUNTS=on"
+          fi
+          if [ "$(echo "$ADMIN_GOOGLE" | tr -d ' ')" = "on" ]; then
+            [ -n "$ADMIN_GOOGLE_CLIENT_ID" ] || { echo "::error::PROD_ADMIN_GOOGLE=on 需要先設 PROD_ADMIN_GOOGLE_CLIENT_ID"; exit 1; }
+            SECRETS="$SECRETS,ADMIN_GOOGLE_CLIENT_SECRET=admin-google-client-secret:latest"
+            ENVS="$ENVS@ADMIN_GOOGLE_CLIENT_ID=$(echo "$ADMIN_GOOGLE_CLIENT_ID" | tr -d ' ')@AUTH_BOOTSTRAP_ADMINS=$(echo "$AUTH_BOOTSTRAP_ADMINS" | tr -d ' ')"
           fi
           [ -n "$PAYMENT_PROVIDER" ] && ENVS="$ENVS@PAYMENT_PROVIDER=$(echo "$PAYMENT_PROVIDER" | tr -d ' ')"
           ENVS="$ENVS@TAPPAY_ENV=$TAPPAY_ENV"
