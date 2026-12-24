@@ -15,7 +15,7 @@
     "db:reset": "node scripts/db.mjs reset",
     "test:payuni": "tsx --test tests/payuni/crypto.test.ts tests/payuni/invoice.test.ts tests/payuni/provider.test.ts",
     "test:tappay": "tsx --test tests/tappay/client.test.ts",
-    "test:accounts": "tsx --test tests/accounts/accounts.test.ts",
+    "test:accounts": "tsx --test tests/accounts/accounts.test.ts tests/accounts/google.test.ts",
     "payuni:check": "tsx scripts/payuni-check.ts",
     "test:invoice": "tsx --test tests/invoice/invoice.test.ts tests/invoice/amego.test.ts",
     "test:billing": "tsx --test tests/billing/fee.test.ts",

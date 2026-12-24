@@ -3,7 +3,7 @@
 // Google 已驗證過 Email 與（使用者自己開的）兩步驟驗證，所以我們不再另外要驗證碼。
 // 設定：ADMIN_GOOGLE_CLIENT_ID（公開）、ADMIN_GOOGLE_CLIENT_SECRET（Secret Manager）；登入流程暫存用 AUTH_SECRET 簽章。
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { pool, tx } from "../db";
+import { tx } from "../db";
 import { newSessionToken, tokenHash } from "./crypto";
 import { AuthError, SESSION_HOURS } from "./server";
 
