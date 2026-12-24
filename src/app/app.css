@@ -47,6 +47,7 @@
 .pp-logos { display: flex; flex-wrap: wrap; gap: 10px; }
 .pp-logo { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 12px; background: #fff; border: 1px solid var(--pp-line, #e2e6e8); overflow: hidden; }
 .pp-logo img { width: 100%; height: 100%; object-fit: contain; }
+.pp-logo--pad { padding: 7px; box-sizing: border-box; }
 .pp-logo--text { border: 0; color: #fff; font: 800 13px/1.15 "Noto Sans TC", sans-serif; text-align: center; padding: 4px; }
 .pp-chip { padding: 7px 12px; border-radius: 999px; background: var(--pp-bg); font-size: 13px; font-weight: 700; }
 .pp-chip--site { background: var(--pp-teal-tint); color: var(--pp-teal); font-size: 12px; padding: 4px 10px; }
@@ -90,3 +91,33 @@
 .pp-pay-row:active { border-color: var(--pp-teal, #0F766E); background: var(--pp-teal-tint, #E6F2F0); }
 .pp-pay-row:disabled { opacity: .55; cursor: default; }
 .pp-pay-badge { width: 44px; height: 44px; border-radius: 12px; color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 800 13px "Noto Sans TC", sans-serif; letter-spacing: .5px; flex: none; }
+
+/* ===== 繳費頁品牌版（12/24）：深色品牌色塊＋浮起白卡 ===== */
+.pp-head { position: relative; flex-wrap: wrap; background:
+  linear-gradient(135deg, rgba(15,118,110,.0) 40%, rgba(15,118,110,.35) 100%),
+  var(--pp-navy); overflow: hidden; }
+.pp-head--hero { padding-bottom: 64px; }
+.pp-head--hero::after { content: ""; position: absolute; right: -10px; bottom: 0; width: 220px; height: 70px; opacity: .14; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #fff 0 3px, transparent 3px 44px); transform: skewX(-18deg);
+  -webkit-mask: linear-gradient(to top, #000, transparent); mask: linear-gradient(to top, #000, transparent); }
+.pp-hero-band { flex-basis: 100%; margin-top: 18px; position: relative; z-index: 1; }
+.pp-hero-band h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: 2px; }
+.pp-hero-band p { white-space: pre-line; line-height: 1.7; margin: 6px 0 0; font-size: 14px; color: #A9D6D0; letter-spacing: .5px; }
+.pp-head--hero + .pp-main { margin-top: -48px; position: relative; }
+.pp-card { box-shadow: 0 10px 30px rgba(22,37,46,.10), 0 1px 3px rgba(22,37,46,.06); }
+.pp-plate-frame { position: relative; border: 3px solid var(--pp-navy); border-radius: 14px; background: #fff; padding: 6px; }
+.pp-plate-frame::before, .pp-plate-frame::after { content: ""; position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -3px; border-radius: 50%; background: #C7D0D4; }
+.pp-plate-frame::before { left: 10px; } .pp-plate-frame::after { right: 10px; }
+.pp-plate-tag { position: absolute; top: -11px; left: 14px; background: #fff; padding: 0 6px; font-size: 12px; font-weight: 700; color: var(--pp-grey); }
+.pp-plate-frame .pp-input--plate { border: 0; background: transparent; height: 58px; font-size: 28px; letter-spacing: 4px; }
+.pp-plate-frame .pp-input--plate::placeholder { color: #C3CBCF; }
+.pp-plate-frame:focus-within { border-color: var(--pp-teal); box-shadow: 0 0 0 4px var(--pp-teal-tint); }
+.pp-btn { box-shadow: 0 6px 16px rgba(15,118,110,.28); }
+.pp-btn--ghost, .pp-btn--link { box-shadow: none; }
+.pp-steps { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pp-steps li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--pp-grey); position: relative; }
+.pp-steps li span { width: 26px; height: 26px; border-radius: 50%; background: var(--pp-teal-tint); color: var(--pp-teal); font: 700 13px "Space Grotesk", sans-serif; display: inline-flex; align-items: center; justify-content: center; }
+.pp-steps li + li::before { content: ""; position: absolute; top: 13px; right: 62%; width: 76%; height: 2px; background: var(--pp-line); z-index: 0; }
+.pp-steps li span { position: relative; z-index: 1; }
+.pp-logos { gap: 12px; }
+.pp-logo { width: 60px; height: 60px; border-radius: 14px; box-shadow: 0 2px 6px rgba(22,37,46,.08); }
