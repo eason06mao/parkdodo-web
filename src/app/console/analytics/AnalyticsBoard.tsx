@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { LiveAnalytics } from "@/lib/analyticsDb";
 import { Chip } from "@/components/Chip";
 import { getAnalytics } from "@/lib/data";
 import { formatMinutes, formatMoney, signedPct } from "@/lib/format";
@@ -17,31 +19,40 @@ const MIX_COLORS = ["var(--pd-chart-1)", "var(--pd-chart-2)", "var(--pd-chart-3)
 const HEAT = ["#EEF5F3", "#B9DCD7", "#6FB3AA", "#2E8C82", "#0F5F58"];
 const DAYS = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"];
 
-export function AnalyticsBoard() {
-  const [period, setPeriod] = useState<Period>("month");
-  const data = useMemo(() => getAnalytics(period), [period]);
+// live：雲端資料庫的真實資料（12/25 起算），篩選改網址參數；沒有 live（本機開發）才用示範資料
+export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
+  const router = useRouter();
+  const [demoPeriod, setDemoPeriod] = useState<Period>("month");
+  const demo = useMemo(() => getAnalytics(demoPeriod), [demoPeriod]);
+  const data = live ?? demo;
+  const period = data.period;
   const [from, setFrom] = useState(data.from);
   const [to, setTo] = useState(data.to);
+  const [site, setSite] = useState(live?.site ?? "");
   const unit = PERIODS.find((p) => p.key === period)!.unit;
+  const go = (q: Record<string, string>) => router.push(`/console/analytics?${new URLSearchParams(Object.entries(q).filter(([, v]) => v))}`);
 
   const pick = (p: Period) => {
+    if (live) { go({ period: p, site }); return; }
     const d = getAnalytics(p);
-    setPeriod(p); setFrom(d.from); setTo(d.to);
+    setDemoPeriod(p); setFrom(d.from); setTo(d.to);
   };
+  const apply = () => { if (live) go({ period, from, to, site }); };
 
   const totals = data.points.map((p) => p.transient + p.monthly + p.merchant);
-  const max = Math.max(...totals) * 1.1;
-  const vmax = Math.max(...data.points.map((p) => p.entries)) * 1.1;
+  const max = Math.max(1, ...totals) * 1.1;
+  const vmax = Math.max(1, ...data.points.map((p) => p.entries)) * 1.1;
   const pct = (v: number, m: number) => `${((v / m) * 100).toFixed(1)}%`;
-  const topSite = Math.max(...data.sites.map((s) => s.revenue));
+  const topSite = Math.max(1, ...data.sites.map((s) => s.revenue));
+  const noPrev = !!live?.noPrev;
 
   const kpis = [
-    { label: "總營收", pre: "NT$", value: formatMoney(data.totals.revenue), unit: "", delta: `${signedPct(data.deltas.revenue)} 較前期`, good: data.deltas.revenue >= 0 },
-    { label: "進場車次", pre: "", value: formatMoney(data.totals.entries), unit: "次", delta: `${signedPct(data.deltas.entries)} 較前期`, good: data.deltas.entries >= 0 },
-    { label: "平均客單", pre: "NT$", value: formatMoney(data.totals.avgTicket), unit: "", delta: `${signedPct(data.deltas.avgTicket)} 較前期`, good: data.deltas.avgTicket >= 0 },
-    { label: "車位使用率", pre: "", value: String(data.totals.occupancyPct), unit: "%", delta: `${data.deltas.occupancyPts >= 0 ? "▲" : "▼"} ${Math.abs(data.deltas.occupancyPts)} 個百分點`, good: data.deltas.occupancyPts >= 0 },
+    { label: "總營收", pre: "NT$", value: formatMoney(data.totals.revenue), unit: "", delta: noPrev ? "12/25 起算，尚無前期" : `${signedPct(data.deltas.revenue)} 較前期`, good: data.deltas.revenue >= 0 },
+    { label: "進場車次", pre: "", value: formatMoney(data.totals.entries), unit: "次", delta: noPrev ? "—" : `${signedPct(data.deltas.entries)} 較前期`, good: data.deltas.entries >= 0 },
+    { label: "平均客單", pre: "NT$", value: formatMoney(data.totals.avgTicket), unit: "", delta: noPrev ? "—" : `${signedPct(data.deltas.avgTicket)} 較前期`, good: data.deltas.avgTicket >= 0 },
+    { label: "車位使用率", pre: "", value: String(data.totals.occupancyPct), unit: "%", delta: noPrev ? "—" : `${data.deltas.occupancyPts >= 0 ? "▲" : "▼"} ${Math.abs(data.deltas.occupancyPts)} 個百分點`, good: data.deltas.occupancyPts >= 0 },
     // 遠端開閘越少越好：下降顯示為好
-    { label: "遠端開閘", pre: "", value: String(data.totals.remoteOpens), unit: "次", delta: `${signedPct(data.deltas.remoteOpens)} 較前期`, good: data.deltas.remoteOpens <= 0 },
+    { label: "遠端開閘", pre: "", value: String(data.totals.remoteOpens), unit: "次", delta: noPrev ? "—" : `${signedPct(data.deltas.remoteOpens)} 較前期`, good: data.deltas.remoteOpens <= 0 },
   ];
 
   return (
@@ -52,19 +63,20 @@ export function AnalyticsBoard() {
           <h1 className="pd-page-title">營收與車輛戰情板</h1>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <div className="pd-field"><label htmlFor="site">場站</label><select id="site" className="pd-select" style={{ minWidth: 160 }}><option>全部場站</option><option>台中南屯停車場</option><option>台中沙鹿停車場</option></select></div>
+          <div className="pd-field"><label htmlFor="site">場站</label><select id="site" className="pd-select" style={{ minWidth: 160 }} value={site} onChange={(e) => { setSite(e.target.value); if (live) go({ period, from, to, site: e.target.value }); }}><option value="">全部場站</option>{(live?.siteOptions ?? [{ code: "TXG001", name: "台中南屯停車場" }, { code: "TXG002", name: "台中沙鹿停車場" }]).map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}</select></div>
           <div className="pd-segmented" role="group" aria-label="統計單位">
             {PERIODS.map((p) => <button key={p.key} type="button" aria-pressed={period === p.key} onClick={() => pick(p.key)}>{p.label}</button>)}
           </div>
           <div className="pd-field"><label htmlFor="from">起</label><input id="from" type="date" className="pd-input" value={from} onChange={(e) => setFrom(e.target.value)} max={to} /></div>
           <div className="pd-field"><label htmlFor="to">迄</label><input id="to" type="date" className="pd-input" value={to} onChange={(e) => setTo(e.target.value)} min={from} /></div>
+          {live && <button type="button" className="pd-btn pd-btn--primary" onClick={apply}>套用</button>}
           <button type="button" className="pd-btn">匯出報表</button>
         </div>
       </header>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <span className="pd-label">{from} 至 {to}・{unit}彙總・與前一期比較</span>
-        <Chip>示意資料・上線後接 daily_site_metrics</Chip>
+        <Chip>{live ? "真實資料・2026/12/25 起算" : "示意資料（本機開發）"}</Chip>
       </div>
 
       <section aria-label="關鍵指標" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
@@ -144,7 +156,7 @@ export function AnalyticsBoard() {
           <dl className="pd-grid pd-grid-3" style={{ gap: 12, margin: 0 }}>
             <div><dt className="pd-label">臨停占比</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>{data.transientShare}%</dd></div>
             <div><dt className="pd-label">平均停留</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>{formatMinutes(data.avgStayMinutes)}</dd></div>
-            <div><dt className="pd-label">尖峰時段</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>週五 18–20 時</dd></div>
+            <div><dt className="pd-label">尖峰時段</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>{live ? live.peakText : "週五 18–20 時"}</dd></div>
           </dl>
         </section>
 
