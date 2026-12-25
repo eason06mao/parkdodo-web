@@ -3,7 +3,7 @@ import { pool } from "./db";
 import { displayPlate, normalizePlate } from "./edge/service";
 import type { ParkingSession, SessionStatus, SessionType } from "./types";
 
-export interface SessionFilter { plate?: string; date?: string; status?: string; type?: string }
+export interface SessionFilter { plate?: string; date?: string; status?: string; type?: string; site?: string }
 export const SESSION_LIMIT = 200;
 
 const TYPE: Record<string, SessionType> = { transient: "臨停", monthly_fixed: "月租", monthly_shared: "月租", utaggo: "特殊", exempt: "特殊" };
