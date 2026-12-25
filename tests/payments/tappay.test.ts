@@ -294,3 +294,66 @@ test("已送出扣款（3D 進行中）且 TapPay 查詢失敗：維持擋下，
     assert.equal((await pay.getOrder(co.orderNo))?.status, "pending");
   } finally { queryDown = false; }
 });
+
+test("街口沒付完、回來想改用信用卡：可以放棄剛才的付款、馬上重新付款；3D 信用卡不能放棄（12/25）", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { chargeOrder } = await import("../../src/lib/payments/tappay/charge");
+  Object.assign(process.env, { TAPPAY_WALLETS: "jkopay", TAPPAY_MERCHANT_ID_JKOPAY: "62171653_JKOPAY" });
+  try {
+    const plate = `TPJ${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`;
+    plates.push(plate);
+    const { co, amount } = await newOrder(plate);
+    assert.equal((await chargeOrder({ orderNo: co.orderNo, prime: "prime_app", origin: "https://pay.example", method: "jkopay" })).next, "redirect");
+    // 同一筆訂單改按信用卡：擋下（車主畫面會出現「放棄剛才的付款」）
+    await assert.rejects(() => chargeOrder({ orderNo: co.orderNo, prime: "prime_ok", origin: "https://pay.example" }), /正在確認中/);
+    // TapPay 那邊還是「處理中」：重新查詢也擋下，並告訴繳費頁是哪一筆
+    records[co.orderNo] = [{ rec_trade_id: "DAPP", order_number: co.orderNo, bank_transaction_id: co.orderNo, amount, record_status: 4 }];
+    const err = await retry(plate).catch((e) => e);
+    assert.equal(err.code, "payment_in_progress");
+    assert.equal(err.orderNo, co.orderNo);
+    // 查詢失敗時不放棄
+    queryDown = true;
+    assert.equal(await pay.abandonWalletAttempt(co.orderNo), "check_failed");
+    queryDown = false;
+    // 放棄 → 舊訂單作廢、可以馬上重新付款（新訂單），舊訂單不能再扣款
+    assert.equal(await pay.abandonWalletAttempt(co.orderNo), "released");
+    assert.equal((await pay.getOrder(co.orderNo))?.status, "expired");
+    const again = await retry(plate);
+    assert.notEqual(again.orderNo, co.orderNo);
+    await assert.rejects(() => chargeOrder({ orderNo: co.orderNo, prime: "prime_ok", origin: "https://pay.example" }), /付款時間已過/);
+    // 新訂單用信用卡付款成功
+    assert.equal((await chargeOrder({ orderNo: again.orderNo, prime: "prime_ok", origin: "https://pay.example" })).next, "result");
+    assert.equal((await pay.getOrder(again.orderNo))?.status, "paid");
+    // 萬一放棄的街口後來又付款成功：照樣入帳，並寄信提醒可能重複付款（測試環境沒有 SMTP，只記警告）
+    const warns: string[] = [];
+    const warn = console.warn;
+    console.warn = (...a: unknown[]) => { warns.push(a.map(String).join(" ")); };
+    try {
+      records[co.orderNo] = [{ rec_trade_id: "DAPP", order_number: co.orderNo, bank_transaction_id: co.orderNo, amount, record_status: 0, payment_method: "jko_pay" }];
+      const { handleNotify } = await import("../../src/lib/payments/tappay/charge");
+      await handleNotify({ order_number: co.orderNo });
+    } finally { console.warn = warn; }
+    assert.equal((await pay.getOrder(co.orderNo))?.status, "paid");
+    assert.ok(warns.some((w) => w.includes("可能重複付款")), warns.join("\n"));
+
+    // 街口其實已經付款成功 → 放棄時發現已付款，直接入帳
+    const plate2 = `TPK${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`;
+    plates.push(plate2);
+    const b = await newOrder(plate2);
+    await chargeOrder({ orderNo: b.co.orderNo, prime: "prime_app", origin: "https://pay.example", method: "jkopay" });
+    records[b.co.orderNo] = [{ rec_trade_id: "DAPP", order_number: b.co.orderNo, bank_transaction_id: b.co.orderNo, amount: b.amount, record_status: 0, payment_method: "jko_pay" }];
+    assert.equal(await pay.abandonWalletAttempt(b.co.orderNo), "paid");
+    assert.equal((await pay.getOrder(b.co.orderNo))?.status, "paid");
+
+    // 信用卡 3D 驗證中：不能放棄
+    const plate3 = `TPM${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`;
+    plates.push(plate3);
+    const c3 = await newOrder(plate3);
+    await chargeOrder({ orderNo: c3.co.orderNo, prime: "prime_3ds", origin: "https://pay.example" });
+    assert.equal(await pay.abandonWalletAttempt(c3.co.orderNo), "not_wallet");
+    assert.equal((await pay.getOrder(c3.co.orderNo))?.status, "pending");
+  } finally {
+    queryDown = false;
+    for (const k of ["TAPPAY_WALLETS", "TAPPAY_MERCHANT_ID_JKOPAY"]) delete process.env[k];
+  }
+});

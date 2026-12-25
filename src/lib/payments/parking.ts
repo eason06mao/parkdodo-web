@@ -18,7 +18,8 @@ import { maskPayuniRaw } from "./payuni/provider";
 import { activeProvider, providerById, type CheckoutNext, type OrderOutcome, type PaymentProvider } from "./provider";
 
 export class PayError extends Error {
-  constructor(message: string, public status = 422, public code = "invalid") { super(message); }
+  /** orderNo：擋下時是哪一筆付款在進行中（繳費頁用來提供「改用其他付款方式」） */
+  constructor(message: string, public status = 422, public code = "invalid", public orderNo?: string) { super(message); }
 }
 
 export const QUOTE_TTL_MIN = 10;
@@ -194,7 +195,7 @@ export async function checkout(a: {
       [q.sid])).rows[0];
     if (active) {
       if (active.status === "unknown" || new Date(active.expires_at) > now) {
-        throw new PayError("這台車有一筆付款正在確認中，請稍候 1～2 分鐘再試；若已扣款請勿重複付款。", 409, "payment_in_progress");
+        throw new PayError("這台車有一筆付款正在確認中，請稍候 1～2 分鐘再試；若已扣款請勿重複付款。", 409, "payment_in_progress", active.order_no);
       }
       await c.query("UPDATE payment_orders SET status = 'expired', updated_at = now() WHERE order_no = $1", [active.order_no]);
     }
@@ -274,6 +275,77 @@ async function expireUnchargedTappayOrder(orderNo: string): Promise<boolean> {
   });
 }
 
+/** 可以中途放棄、改用其他方式的付款：跳到 App 付款的電子支付 */
+const ABANDONABLE = new Set(["linepay", "jkopay"]);
+
+export type AbandonResult = "released" | "paid" | "not_wallet" | "check_failed" | "not_found";
+
+/**
+ * 車主在街口／LINE Pay 沒付完、回來想改用信用卡（12/25 南屯實測：要等 1～2 分鐘才能重付）。
+ * 先向 TapPay 查這筆：已付款 → 入帳（告訴車主不用再付）；其餘（處理中、沒付、查無）→ 作廢這筆，馬上可以重新付款。
+ * 查詢失敗 → 維持擋下（不確定時寧可請車主稍候）。
+ * 信用卡 3D 驗證中的訂單不能用這個放棄（銀行頁可能已送出授權）。
+ * 萬一作廢後街口又付款成功：照樣入帳，並寄信提醒可能重複付款，請到 TapPay 後台退款（notifyIfDuplicate）。
+ */
+export async function abandonWalletAttempt(orderNo: string): Promise<AbandonResult> {
+  if (!/^PD[A-Z0-9]{8,23}$/.test(orderNo)) return "not_found";
+  const r = (await pool().query(
+    `SELECT o.id, o.order_no, o.amount, o.status, s.code, pa.provider,
+       (SELECT raw_payload->>'method' FROM payment_transactions t WHERE t.payment_order_id = o.id AND t.kind = 'create'
+          AND t.result_status = 'charging' ORDER BY t.created_at DESC LIMIT 1) AS method,
+       EXISTS (SELECT 1 FROM payment_transactions t WHERE t.payment_order_id = o.id AND t.kind = 'create' AND t.result_status = 'charging') AS charged
+     FROM payment_orders o JOIN sites s ON s.id = o.site_id LEFT JOIN payment_provider_accounts pa ON pa.id = o.provider_account_id
+     WHERE o.order_no = $1`, [orderNo])).rows[0];
+  if (!r) return "not_found";
+  if (r.status === "paid") return "paid";
+  if (!["created", "pending", "unknown"].includes(r.status)) return "released";
+  if (r.provider !== "tappay") return "not_wallet";
+  if (!r.charged) return (await expireUnchargedTappayOrder(orderNo)) ? "released" : "not_wallet";
+  if (!ABANDONABLE.has(String(r.method ?? ""))) return "not_wallet";
+  const provider = providerById("tappay");
+  if (!provider?.account(r.code)) return "check_failed";
+  let found;
+  try {
+    found = await provider.query(r.code, orderNo, Number(r.amount));
+  } catch (e) {
+    console.warn("[pay abandon] 查詢失敗，維持擋下", orderNo, e instanceof Error ? e.message : e);
+    return "check_failed";
+  }
+  if (found?.outcome.kind === "paid") {
+    await applyOutcome(orderNo, found.outcome, "query", found.raw);
+    return "paid";
+  }
+  return tx(async (c) => {
+    const o = (await c.query("SELECT id, status FROM payment_orders WHERE order_no = $1 FOR UPDATE", [orderNo])).rows[0];
+    if (o.status === "paid") return "paid" as const;
+    if (["created", "pending", "unknown"].includes(o.status)) {
+      await c.query("UPDATE payment_orders SET status = 'expired', updated_at = now() WHERE id = $1", [o.id]);
+      await c.query(
+        `UPDATE payment_transactions SET result_status = 'abandoned'
+          WHERE payment_order_id = $1 AND kind = 'create' AND result_status = 'charging'`, [o.id]);
+    }
+    return "released" as const;
+  });
+}
+
+/** 同一次停車有兩筆付款成功（放棄的街口後來又付成功）：寄信提醒到 TapPay 後台退款。不自動退款。 */
+async function notifyIfDuplicate(orderNo: string) {
+  const r = (await pool().query(
+    `SELECT o.plate_no, o.amount, s.name,
+       (SELECT string_agg(p.order_no || '（' || p.amount || ' 元，' || COALESCE(p.method, '') || '）', '、' ORDER BY p.paid_at)
+          FROM payment_orders p WHERE p.session_id = o.session_id AND p.status = 'paid' AND p.id <> o.id
+           AND p.paid_at > now() - interval '6 hours') AS others
+     FROM payment_orders o JOIN sites s ON s.id = o.site_id WHERE o.order_no = $1`, [orderNo])).rows[0];
+  if (!r?.others) return;
+  const { sendAlertMail } = await import("../alerts/mailer");
+  await sendAlertMail({
+    subject: `⚠️ ParkDodo 可能重複付款：${displayPlate(r.plate_no ?? "")}`,
+    text: `${r.name} ${displayPlate(r.plate_no ?? "")} 同一次停車有兩筆付款成功：\n`
+      + `・${orderNo}（${r.amount} 元）\n・${r.others}\n\n`
+      + `通常是車主在街口／LINE Pay 沒等結果就改用其他方式，之後原本那筆又付款成功。請確認後到 TapPay 後台退掉其中一筆（每日對帳會自動作廢發票）。`,
+  });
+}
+
 /** 金流商店帳號（payment_provider_accounts）：依環境變數自動登記，只存商店代號與金鑰的參照名稱 */
 async function providerAccount(c: PoolClient, site: SiteRow, provider: PaymentProvider): Promise<string> {
   const acc = provider.account(site.code)!;
@@ -289,7 +361,10 @@ async function providerAccount(c: PoolClient, site: SiteRow, provider: PaymentPr
 export async function applyOutcome(orderNo: string, outcome: OrderOutcome, source: "webhook" | "query", raw: Record<string, unknown>) {
   const r = await applyOutcomeTx(orderNo, outcome, source, raw);
   // 付款成功：馬上開電子發票（失敗不影響付款結果，每分鐘排程會再試）
-  if (r.status === "paid" && !r.duplicate) await issueInvoices({ orderNo }).catch((e) => console.error("[einvoice]", orderNo, e));
+  if (r.status === "paid" && !r.duplicate) {
+    await issueInvoices({ orderNo }).catch((e) => console.error("[einvoice]", orderNo, e));
+    await notifyIfDuplicate(orderNo).catch((e) => console.error("[pay duplicate check]", orderNo, e));
+  }
   return r;
 }
 

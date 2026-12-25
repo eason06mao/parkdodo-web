@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PayShell, ResultView, fmtTime as fmt } from "../ui";
+import { ABANDON_MESSAGE, SWITCH_HINT, abandonPayment } from "../abandon";
 
 interface Order {
   orderNo: string; status: string; amount: number; plate: string; siteCode: string; siteName: string; paidAt: string | null; exitUntil: string | null; method: string | null;
@@ -12,6 +13,18 @@ export function PayResult({ orderNo }: { orderNo: string }) {
   const [o, setO] = useState<Order | null>(null);
   const [missing, setMissing] = useState(false);
   const [waited, setWaited] = useState(0);
+  const [switching, setSwitching] = useState(false);
+  const [switchErr, setSwitchErr] = useState("");
+  /** 街口／LINE Pay 沒付完：放棄這筆，回繳費頁改用其他方式（12/25） */
+  const switchMethod = async () => {
+    if (!o) return;
+    setSwitching(true); setSwitchErr("");
+    const r = await abandonPayment(o.orderNo);
+    if (r === "released") { window.location.assign(`/pay${o.plateNo ? `?plate=${encodeURIComponent(o.plateNo)}` : ""}`); return; }
+    setSwitching(false);
+    if (r === "paid") { window.location.reload(); return; }
+    setSwitchErr(ABANDON_MESSAGE[r]);
+  };
 
   useEffect(() => {
     if (!orderNo) { setMissing(true); return; }
@@ -51,6 +64,11 @@ export function PayResult({ orderNo }: { orderNo: string }) {
       通常幾秒內完成，請不要重複付款。{waited >= 60 && "確認時間比較久，若已扣款請按出口對講機，我們會協助開閘。"}
     </p>
     {o && <p className="pd-label pd-mono" style={{ margin: 0 }}>{o.plate}・NT${o.amount}・訂單 {o.orderNo}</p>}
+    {o && waited >= 6 && <>
+      <p className="pp-fine" style={{ margin: 0 }}>還沒在街口／LINE Pay 付款，想改用信用卡？{SWITCH_HINT}</p>
+      <button type="button" className="pp-btn pp-btn--ghost" onClick={switchMethod} disabled={switching}>{switching ? "處理中…" : "改用其他付款方式"}</button>
+      {switchErr && <p role="alert" className="pp-err" style={{ margin: 0 }}>{switchErr}</p>}
+    </>}
   </>);
   if (o.status === "paid") return (
     <PayShell>
