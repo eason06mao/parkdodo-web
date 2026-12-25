@@ -18,9 +18,18 @@ const STATUS_TONE: Record<SessionStatus, ChipTone> = { 在場: "ok", 已出場: 
 export default async function SessionsPage({ searchParams }: { searchParams: Promise<SessionFilter> }) {
   const f = await searchParams;
   const live = dbConfigured();
-  const rows = live
-    ? await listSessions((await getSiteRecords(await getCurrentUser())).map((x) => x.code), f)
-    : await getSessions();
+  const siteList = (await getSiteRecords(await getCurrentUser())).filter((x) => !x.code.startsWith("DEMO"));
+  const site = siteList.find((x) => x.code === f.site)?.code ?? "";
+  const codes = site ? [site] : siteList.map((x) => x.code);
+  const rows = live ? await listSessions(codes, f) : await getSessions();
+  // 站別按鈕：保留其他篩選條件，只換站點
+  const siteHref = (code: string) => {
+    const q = new URLSearchParams();
+    for (const k of ["plate", "date", "status", "type"] as const) if (f[k]) q.set(k, f[k]!);
+    if (code) q.set("site", code);
+    const qs = q.toString();
+    return `/console/sessions${qs ? `?${qs}` : ""}`;
+  };
   return (
     <main className="pd-main">
       <header className="pd-page-head">
@@ -34,7 +43,15 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
         </div>
       </header>
 
+      <nav aria-label="站別" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+        {[{ code: "", name: "全部站點" }, ...siteList.map((x) => ({ code: x.code, name: x.name }))].map((x) => (
+          <Link key={x.code || "all"} href={siteHref(x.code)} aria-current={site === x.code ? "page" : undefined}
+            className={site === x.code ? "pd-btn pd-btn--primary" : "pd-btn"}>{x.name}</Link>
+        ))}
+      </nav>
+
       <form role="search" aria-label="篩選紀錄" method="get" className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        {site && <input type="hidden" name="site" value={site} />}
         <div className="pd-grid pd-grid-4" style={{ gap: 14 }}>
           <div className="pd-field"><label htmlFor="plate">車牌號碼</label><input id="plate" name="plate" className="pd-input pd-input--plate" placeholder="ABC-1234 或 1234" defaultValue={f.plate ?? ""} /></div>
           <div className="pd-field"><label htmlFor="from">進場日期</label><input id="from" name="date" type="date" className="pd-input" defaultValue={f.date ?? ""} /></div>
@@ -44,7 +61,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <span className="pd-label">{live ? "雲端資料庫・含工控機入出場、後台補登、線上付款" : "示範資料（未連線雲端資料庫）"}</span>
           <div style={{ display: "flex", gap: 10 }}>
-            <Link href="/console/sessions" className="pd-btn">清除</Link>
+            <Link href={site ? `/console/sessions?site=${site}` : "/console/sessions"} className="pd-btn">清除</Link>
             <button type="submit" className="pd-btn pd-btn--primary">搜尋</button>
           </div>
         </div>
