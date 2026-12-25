@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getLanes, getSiteRecords } from "@/lib/data";
 import { dbConfigured } from "@/lib/db";
 import { formatDateTime, formatTime } from "@/lib/format";
-import { listSiteCameras, type SiteCamera } from "@/lib/edge/live";
+import Link from "next/link";
 import { listLiveLanes, type LiveLane } from "@/lib/lanesDb";
 import { LiveSnapshot } from "./LiveSnapshot";
 
@@ -15,9 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function MonitorPage() {
   if (dbConfigured()) {
     const user = await getCurrentUser();
-    const codes = (await getSiteRecords(user)).map((s) => s.code);
-    const cameras = (await listSiteCameras().catch(() => [])).filter((c) => codes.includes(c.siteCode));
-    return <LiveMonitor lanes={await listLiveLanes(codes)} cameras={cameras} />;
+    return <LiveMonitor lanes={await listLiveLanes((await getSiteRecords(user)).map((s) => s.code))} />;
   }
   const lanes = await getLanes();
   const warn = lanes.filter((l) => l.attention).length;
@@ -66,8 +64,7 @@ export default async function MonitorPage() {
 }
 
 /** 有雲端資料庫時：真實車道、工控機連線狀態、最近辨識車牌、遠端開閘。重新整理頁面更新。 */
-function LiveMonitor({ lanes, cameras }: { lanes: LiveLane[]; cameras: SiteCamera[] }) {
-  const siteOnline = (siteCode: string) => lanes.some((l) => l.siteCode === siteCode && l.online);
+function LiveMonitor({ lanes }: { lanes: LiveLane[] }) {
   const down = lanes.filter((l) => !l.online).length;
   const state = (l: LiveLane) => !l.paired ? { tone: "warn" as const, text: "尚未配對工控機" }
     : !l.online ? { tone: "warn" as const, text: "工控機離線" } : { tone: "ok" as const, text: "工控機在線" };
@@ -78,7 +75,8 @@ function LiveMonitor({ lanes, cameras }: { lanes: LiveLane[]; cameras: SiteCamer
           <h1 className="pd-page-title" style={{ color: "#fff" }}>即時監控</h1>
           <span className="pd-label"><span className="pd-mono">{lanes.length}</span> 個車道・即時影像每 2 秒更新・其他資訊重新整理頁面更新</span>
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <Link href="/console/monitor/cameras" target="_blank" className="pd-btn pd-btn--primary">場內監控</Link>
           <Chip tone="ok" dot>在線 {lanes.length - down}</Chip>
           {down > 0 && <Chip tone="warn" dot>需注意 {down}</Chip>}
         </div>
@@ -109,21 +107,6 @@ function LiveMonitor({ lanes, cameras }: { lanes: LiveLane[]; cameras: SiteCamer
           );
         })}
       </div>
-      {cameras.length > 0 && <>
-        <h2 className="pd-serif" style={{ margin: "24px 0 4px", fontSize: 18, color: "#fff" }}>場內監視器</h2>
-        <p className="pd-label" style={{ margin: "0 0 12px" }}>平常不傳畫面；按「開始看」才傳，5 分鐘後自動停止。</p>
-        <div className="pd-grid pd-grid-2">
-          {cameras.map((c) => (
-            <article key={c.id} className="pd-card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Chip>{c.siteName}</Chip>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 500, color: "#fff" }}>{c.name || c.code}</h3>
-              </div>
-              <LiveSnapshot laneId={c.id} laneName={`${c.siteName}・${c.name || c.code}`} online={siteOnline(c.siteCode)} endpoint={`/api/cameras/${c.id}/live`} onDemand />
-            </article>
-          ))}
-        </div>
-      </>}
     </main>
   );
 }
