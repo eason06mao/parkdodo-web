@@ -76,7 +76,7 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <span className="pd-label">{from} 至 {to}・{unit}彙總・與前一期比較</span>
-        <Chip>示意資料・上線後接 daily_site_metrics</Chip>
+        <Chip>{live ? "真實資料・2026/12/25 起算" : "示意資料（本機開發）"}</Chip>
       </div>
 
       <section aria-label="關鍵指標" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
