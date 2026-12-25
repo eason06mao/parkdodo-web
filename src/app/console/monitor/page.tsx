@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Chip } from "@/components/Chip";
+import { Icon } from "@/components/Icon";
 import { RemoteOpenButton } from "@/components/RemoteOpenDialog";
 import { getCurrentUser } from "@/lib/auth";
 import { getLanes, getSiteRecords } from "@/lib/data";
@@ -76,7 +77,9 @@ function LiveMonitor({ lanes }: { lanes: LiveLane[] }) {
           <span className="pd-label"><span className="pd-mono">{lanes.length}</span> 個車道・即時影像每 2 秒更新・其他資訊重新整理頁面更新</span>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <Link href="/console/monitor/cameras" target="_blank" className="pd-btn pd-btn--primary">場內監控</Link>
+          <Link href="/console/monitor/cameras" target="_blank" className="pd-btn pd-btn--night" title="另開分頁看場內監視器">
+            <Icon name="video" size={16} />場內監控<span className="pd-btn-sub"><Icon name="external" size={13} /></span>
+          </Link>
           <Chip tone="ok" dot>在線 {lanes.length - down}</Chip>
           {down > 0 && <Chip tone="warn" dot>需注意 {down}</Chip>}
         </div>
