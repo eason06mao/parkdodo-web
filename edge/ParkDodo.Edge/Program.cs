@@ -12,6 +12,8 @@ using ParkDodo.Edge.Util;
 //   ParkDodo.Edge.exe display-time <相機IP> [--addr 100]                                 顯示板時鐘對時（執行中也會在啟動時與每天凌晨 3 點自動對時）
 //   ParkDodo.Edge.exe rtsp-password                     輸入相機 RTSP 密碼（畫面不顯示，加密存在本機）
 //   ParkDodo.Edge.exe rtsp-test <相機IP> [路徑]           測試 RTSP 能不能取到畫面；找到可用路徑會寫進 settings.json
+//   ParkDodo.Edge.exe camera-password <代碼>              場內監視器（錄影機）密碼，例如 camera-password CAM-1
+//   ParkDodo.Edge.exe camera-test <代碼> [路徑]            測試場內監視器畫面；成功的路徑寫進 settings.json
 public static partial class Program
 {
     public static string Version => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
@@ -32,8 +34,10 @@ public static partial class Program
                 case "display": case "display-clear": case "display-time": return await DisplayTest(cmd, args);
                 case "rtsp-password": return RtspPassword(s);
                 case "rtsp-test": return await RtspTest(s, args);
+                case "camera-password": return CameraPassword(s, args);
+                case "camera-test": return await CameraTest(s, args);
                 default:
-                    Console.WriteLine("用法：ParkDodo.Edge pair <配對碼> [--url 雲端網址] | run | status | display <相機IP> <行> <文字> [秒數] [顏色] | display-clear <相機IP> | display-time <相機IP> | rtsp-password | rtsp-test <相機IP> [路徑]");
+                    Console.WriteLine("用法：ParkDodo.Edge pair <配對碼> [--url 雲端網址] | run | status | display <相機IP> <行> <文字> [秒數] [顏色] | display-clear <相機IP> | display-time <相機IP> | rtsp-password | rtsp-test <相機IP> [路徑] | camera-password <代碼> | camera-test <代碼> [路徑]");
                     return 2;
             }
         }
@@ -71,6 +75,76 @@ public static partial class Program
         ParkDodo.Edge.Cameras.RtspSecret.Save(s.DataDir, a);
         Console.WriteLine("✅ 已加密儲存。接著用 rtsp-test <相機IP> 測試。");
         return 0;
+    }
+
+    private static ExtraCamera? FindCamera(Settings s, string[] args)
+    {
+        var code = (args.ElementAtOrDefault(1) ?? "").Trim().ToUpperInvariant();
+        var cam = s.ExtraCameras.FirstOrDefault(c => c.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+        if (cam is null) Console.WriteLine(s.ExtraCameras.Count == 0
+            ? "settings.json 還沒有 extraCameras（場內監視器）設定，請先加上代碼、名稱、IP。"
+            : $"找不到 {code}。目前設定的有：{string.Join("、", s.ExtraCameras.Select(c => c.Code))}");
+        return cam;
+    }
+
+    /// <summary>場內監視器密碼：畫面只顯示 *，加密存在本機，不寫 settings.json、不上傳</summary>
+    private static int CameraPassword(Settings s, string[] args)
+    {
+        if (FindCamera(s, args) is not { } cam) return 2;
+        var a = ReadHidden($"請輸入 {cam.Code}（{cam.Ip}）的密碼：");
+        if (a.Length == 0) { Console.WriteLine("沒有輸入，未變更"); return 2; }
+        var b = ReadHidden("再輸入一次確認：");
+        if (a != b) { Console.WriteLine("兩次不一樣，未變更"); return 2; }
+        ParkDodo.Edge.Cameras.RtspSecret.Save(s.DataDir, a, cam.SecretName);
+        Console.WriteLine($"✅ 已加密儲存。接著用 camera-test {cam.Code} 測試。");
+        return 0;
+    }
+
+    // 常見錄影機（NVR）通道 1 的 RTSP 路徑；{user}{password} 會代入
+    private static readonly string[] NvrCandidates =
+    {
+        "/user={user}&password={password}&channel=1&stream=0.sdp?real_stream", "/user={user}_password={password}_channel=1_stream=0.sdp",
+        "/ch01/0", "/ch1/main", "/live/ch00_0", "/cam/realmonitor?channel=1&subtype=0", "/Streaming/Channels/101",
+        "/h264/ch1/main/av_stream", "/stream1", "/live/main", "/11", "/1", "",
+    };
+
+    /// <summary>試抓場內監視器一張畫面（存成 camera-test-代碼.jpg）；成功的路徑寫進 settings.json</summary>
+    private static async Task<int> CameraTest(Settings s, string[] args)
+    {
+        if (FindCamera(s, args) is not { } cam) return 2;
+        var ff = ParkDodo.Edge.Cameras.RtspLive.ResolveFfmpeg(s);
+        if (ff is null) { Console.WriteLine($"找不到 ffmpeg.exe，請放在 {AppContext.BaseDirectory}"); return 2; }
+        var pw = ParkDodo.Edge.Cameras.RtspSecret.Load(s.DataDir, cam.SecretName);
+        if (pw is null) { Console.WriteLine($"還沒設定密碼，請先執行 camera-password {cam.Code}"); return 2; }
+        var paths = args.Length > 2 ? new[] { args[2] } : new[] { cam.Path }.Where(x => x.Length > 0).Concat(NvrCandidates).Distinct().ToArray();
+        var outFile = Path.Combine(s.DataDir, $"camera-test-{cam.Code}.jpg");
+        foreach (var path in paths)
+        {
+            Console.Write($"試 {cam.Ip}:{cam.Port} {path.Replace("{password}", "***")} … ");
+            var psi = new System.Diagnostics.ProcessStartInfo(ff) { RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+            foreach (var a in new[] { "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-rtsp_transport", "tcp", "-i", cam.Url(pw, path), "-frames:v", "1", outFile })
+                psi.ArgumentList.Add(a);
+            using var p = System.Diagnostics.Process.Start(psi)!;
+            var errTask = p.StandardError.ReadToEndAsync();
+            await Task.WhenAny(p.WaitForExitAsync(), Task.Delay(10_000));
+            if (!p.HasExited) { try { p.Kill(true); } catch { } Console.WriteLine("逾時"); continue; }
+            var err = ParkDodo.Edge.Cameras.RtspLive.Mask((await errTask).Trim()).Replace(pw, "***");
+            if (p.ExitCode == 0 && File.Exists(outFile) && new FileInfo(outFile).Length > 1000)
+            {
+                Console.WriteLine("✅ 成功");
+                cam.Path = path;
+                s.Save();
+                Console.WriteLine($"已寫入 settings.json。畫面存在 {outFile}，可以打開看看。重新啟動 ParkDodo Edge 後，後台即時監控會出現「{(cam.Name.Length > 0 ? cam.Name : cam.Code)}」。");
+                return 0;
+            }
+            Console.WriteLine(err.Contains("401") || err.Contains("Unauthorized") ? "密碼不對或格式不對（401）"
+                : err.Contains("404") || err.Contains("Not Found") ? "沒有這個路徑"
+                : err.Contains("refused") ? "拒絕連線（錄影機 RTSP 可能沒開，或埠號不是 554）"
+                : $"失敗：{(err.Length > 120 ? err[..120] : err)}");
+            if (err.Contains("refused")) return 1;
+        }
+        Console.WriteLine("全部路徑都沒成功。請查錄影機說明書或廠商的 RTSP 網址格式（密碼不用給），告訴 Claude。");
+        return 1;
     }
 
     // ICE／常見相機的 RTSP 路徑，依序試；可在指令後面直接指定路徑

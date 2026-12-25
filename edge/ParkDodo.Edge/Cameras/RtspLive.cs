@@ -179,18 +179,19 @@ public sealed class MjpegReader(Stream s)
 /// </summary>
 public static class RtspSecret
 {
-    private static string FileOf(string dataDir) => Path.Combine(dataDir, "rtsp.secret");
+    private static string FileOf(string dataDir, string name) => Path.Combine(dataDir, name + ".secret");
 
-    public static void Save(string dataDir, string password)
+    /// <summary>name：rtsp＝車道相機（預設）；camera-cam-1 …＝場內監視器</summary>
+    public static void Save(string dataDir, string password, string name = "rtsp")
     {
         Directory.CreateDirectory(dataDir);
         var raw = Encoding.UTF8.GetBytes(password);
-        File.WriteAllBytes(FileOf(dataDir), OperatingSystem.IsWindows() ? Dpapi.Protect(raw) : raw);
+        File.WriteAllBytes(FileOf(dataDir, name), OperatingSystem.IsWindows() ? Dpapi.Protect(raw) : raw);
     }
 
-    public static string? Load(string dataDir)
+    public static string? Load(string dataDir, string name = "rtsp")
     {
-        var f = FileOf(dataDir);
+        var f = FileOf(dataDir, name);
         if (!File.Exists(f)) return null;
         try
         {
