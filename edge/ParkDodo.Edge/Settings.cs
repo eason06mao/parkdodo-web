@@ -38,6 +38,11 @@ public sealed class Settings
     public int RtspPort { get; set; } = 554;
     /// <summary>RTSP 影像路徑（rtsp://IP:554 後面那段）；用 rtsp-test 找出來後會自動寫入</summary>
     public string? RtspPath { get; set; }
+    /// <summary>
+    /// 場內監視器（例如錄影機的某個通道）：後台「即時監控」按「開始看」才用 FFmpeg 抓畫面。
+    /// 密碼用 camera-password &lt;代碼&gt; 另外加密存；路徑用 camera-test &lt;代碼&gt; 找出來後自動寫入。
+    /// </summary>
+    public List<ExtraCamera> ExtraCameras { get; set; } = new();
     /// <summary>ffmpeg.exe 位置；空白＝Edge 資料夾裡的 ffmpeg.exe</summary>
     public string? FfmpegPath { get; set; }
 
@@ -57,4 +62,27 @@ public sealed class Settings
     }
 
     public void Save() => File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions(Json.Options) { WriteIndented = true }));
+}
+
+public sealed class ExtraCamera
+{
+    /// <summary>CAM-1、CAM-2 …（後台用這個代碼）</summary>
+    public string Code { get; set; } = "CAM-1";
+    /// <summary>後台顯示的名稱，例如「場內全景」</summary>
+    public string Name { get; set; } = "";
+    public string Ip { get; set; } = "";
+    public int Port { get; set; } = 554;
+    public string User { get; set; } = "admin";
+    /// <summary>RTSP 路徑；可用 {user}、{password} 代入（有些錄影機把帳密放在路徑裡）</summary>
+    public string Path { get; set; } = "";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string SecretName => "camera-" + Code.ToLowerInvariant();
+
+    public string Url(string password, string? path = null)
+    {
+        var pth = (path ?? Path).Replace("{user}", Uri.EscapeDataString(User)).Replace("{password}", Uri.EscapeDataString(password));
+        if (pth.Length > 0 && !pth.StartsWith('/')) pth = "/" + pth;
+        return $"rtsp://{Uri.EscapeDataString(User)}:{Uri.EscapeDataString(password)}@{Ip}:{Port}{pth}";
+    }
 }

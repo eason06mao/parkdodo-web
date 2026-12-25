@@ -8,5 +8,15 @@
   "exitWaitMinutes": 5,
   "passSignalEdge": "rise",
   "voices": null,
-  "liveSnapshot": false
+  "liveSnapshot": false,
+  "extraCameras": [
+    {
+      "code": "CAM-1",
+      "name": "場內監視器",
+      "ip": "192.168.55.133",
+      "port": 554,
+      "user": "admin",
+      "path": ""
+    }
+  ]
 }

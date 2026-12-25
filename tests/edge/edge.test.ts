@@ -352,3 +352,18 @@ t("管理人員車輛：入出場自動開閘、不收費、不算場內車數�
   const [again] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 0, { plate: p })]);
   assert.deepEqual(again.decision, { action: "open", reason: "entry" });
 });
+
+t("場內監視器：工控機回報後自動建立；按「開始看」才要求畫面；只收正在看的監視器（12/25 南屯錄影機）", async (c) => {
+  const { reportCameras, watchCamera } = await import("../../src/lib/edge/live");
+  const { gw } = await paired(c);
+  await reportCameras(c, gw, [{ code: "cam-1", name: "場內監視器" }, { code: "BAD", name: "x" }]);
+  const cam = (await c.query("SELECT id, code, name FROM site_cameras WHERE site_id = $1", [SITE])).rows;
+  assert.deepEqual(cam.map((x) => [x.code, x.name]), [["CAM-1", "場內監視器"]]);
+  assert.ok(!(await liveLaneCodes(c, gw)).includes("CAM-1"), "沒人看就不傳");
+  assert.equal(await saveSnapshot(c, gw, "CAM-1", Buffer.from("jpg"), new Date()), "not_watching");
+  assert.equal(await watchCamera(cam[0].id, c), null, "第一次還沒畫面");
+  assert.ok((await liveLaneCodes(c, gw)).includes("CAM-1"));
+  assert.equal(await saveSnapshot(c, gw, "CAM-1", Buffer.from("jpg"), new Date()), "ok");
+  assert.equal((await watchCamera(cam[0].id, c))?.jpeg.toString(), "jpg");
+  assert.equal(await saveSnapshot(c, gw, "CAM-9", Buffer.from("jpg"), new Date()), "not_found");
+});

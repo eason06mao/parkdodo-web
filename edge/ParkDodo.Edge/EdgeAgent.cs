@@ -165,6 +165,7 @@ public sealed class EdgeAgent : IAsyncDisposable
             {
                 agentVersion = Program.Version, osVersion = Environment.OSVersion.VersionString,
                 queueDepth = _outbox.EventCount, diskFreeMb = drive.AvailableFreeSpace / 1048576, devices,
+                cameras = _s.ExtraCameras.Where(c => c.Ip.Length > 0).Select(c => new { code = c.Code, name = c.Name }).ToList(),
             }, _stop.Token);
             CloudOk();
             if (hb.ConfigVersion != _configVersion) await RefreshConfig();
@@ -254,19 +255,38 @@ public sealed class EdgeAgent : IAsyncDisposable
         if (!_rtspTried) { _rtspTried = true; _rtsp = RtspLive.FromSettings(_s); }
         return _rtsp is not null && _laneCameraIp.TryGetValue(code, out var ip) ? _rtsp.Latest(ip) : null;
     }
+    // 場內監視器（錄影機通道）：後台按「開始看」才抓，30 秒沒人要就關掉 FFmpeg
+    private RtspLive? _camLive;
+    private byte[]? CameraFrame(ExtraCamera cam)
+    {
+        if (_camLive is null)
+        {
+            var ff = RtspLive.ResolveFfmpeg(_s);
+            if (ff is null) return null;
+            _camLive = new RtspLive(ff, code =>
+            {
+                var c = _s.ExtraCameras.First(x => x.Code == code);
+                var pw = RtspSecret.Load(_s.DataDir, c.SecretName) ?? "";
+                return new[] { "-rtsp_transport", "tcp", "-i", c.Url(pw) };
+            });
+        }
+        return _camLive.Latest(cam.Code);
+    }
     private readonly HashSet<string> _liveBusy = new();
     private readonly HashSet<string> _liveWarned = new();
     private void SendLiveSnapshots(IEnumerable<string> laneCodes)
     {
         foreach (var code in laneCodes.Distinct().Take(8))
         {
-            if (!_lanes.TryGetValue(code, out var lane)) continue;
+            _lanes.TryGetValue(code, out var lane);
+            var cam = lane is null ? _s.ExtraCameras.FirstOrDefault(c => c.Code == code && c.Ip.Length > 0) : null;
+            if (lane is null && cam is null) continue;
             lock (_liveBusy) { if (!_liveBusy.Add(code)) continue; }
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    var jpeg = LiveFrame(code, lane);
+                    var jpeg = lane is not null ? LiveFrame(code, lane) : CameraFrame(cam!);
                     if (jpeg is null) return;
                     await _cloud!.UploadLive(code, jpeg, DateTimeOffset.Now, _stop.Token);
                     lock (_liveWarned) _liveWarned.Remove(code);
@@ -334,6 +354,7 @@ public sealed class EdgeAgent : IAsyncDisposable
         _stop.Cancel();
         _sim?.Dispose();
         _rtsp?.Dispose();
+        _camLive?.Dispose();
         foreach (var l in _lanes.Values) l.Dispose();
         _cloud.Dispose();
         await Task.CompletedTask;

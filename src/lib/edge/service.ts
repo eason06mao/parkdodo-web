@@ -91,6 +91,8 @@ export interface HeartbeatBody {
   queueDepth?: number;
   diskFreeMb?: number;
   devices?: { id: string; status: "online" | "offline" | "fault"; detail?: string }[];
+  /** 場內監視器（settings.json extraCameras） */
+  cameras?: { code: string; name?: string }[];
 }
 
 export async function heartbeat(db: Db, gw: Gateway, b: HeartbeatBody, ip?: string | null) {
@@ -101,6 +103,7 @@ export async function heartbeat(db: Db, gw: Gateway, b: HeartbeatBody, ip?: stri
     [gw.id, ip ?? null, b.agentVersion ?? null, b.osVersion ?? null,
      JSON.stringify({ queueDepth: b.queueDepth ?? 0, diskFreeMb: b.diskFreeMb ?? null, devices: b.devices ?? [] })],
   );
+  if (b.cameras) await (await import("./live")).reportCameras(db, gw, b.cameras);
   for (const d of b.devices ?? []) {
     if (!["online", "offline", "fault"].includes(d.status)) continue;
     await db.query("UPDATE devices SET status = $3, last_seen_at = CASE WHEN $3 = 'online' THEN now() ELSE last_seen_at END WHERE id = $1 AND site_id = $2",
