@@ -2,13 +2,33 @@
 // 一致性由 ParkDodo.Edge.Tests 以雲端產生的測試向量（fee_vectors.json）逐筆比對。
 // 規則摘要：免費短停 freeMinutes；超過就從入場起算；每 unitMinutes 一單位、未滿以一單位計；
 // 付款後 exitGraceMinutes 內離場；可設當日上限（日曆日或每 24 小時）；促銷依 promoMode 計價。
+// 平日／假日（2026-12-25）：Holiday 有設定時，每個計費單位依開始那天（台北）是否假日計價，每天套用當天上限。
 using System.Text.Json.Nodes;
 
 namespace ParkDodo.Edge.Lanes;
 
+/// <summary>假日費率：週六日＋Dates（國定假日、補假）為假日，Workdays（補班日）算平日。日期為台北 yyyy-MM-dd。</summary>
+public sealed record HolidayRule(long UnitPrice, long? DailyCap, IReadOnlySet<string> Dates, IReadOnlySet<string> Workdays)
+{
+    public static HolidayRule? FromJson(JsonNode? n)
+    {
+        if (n is not JsonObject o) return null;
+        static HashSet<string> Set(JsonNode? a) => a is JsonArray arr ? arr.Select(x => (string?)x ?? "").Where(x => x != "").ToHashSet() : new HashSet<string>();
+        return new HolidayRule((long?)o["unitPrice"] ?? 0, o["dailyCap"] is JsonValue v ? (long?)v : null, Set(o["dates"]), Set(o["workdays"]));
+    }
+
+    public bool IsHoliday(DateTimeOffset taipeiDay)
+    {
+        var key = taipeiDay.ToString("yyyy-MM-dd");
+        if (Workdays.Contains(key)) return false;
+        if (Dates.Contains(key)) return true;
+        return taipeiDay.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+    }
+}
+
 public sealed record RatePlan(
     int FreeMinutes, int UnitMinutes, long UnitPrice, string Precision, long? DailyCap,
-    string CapWindow, int ExitGraceMinutes, string PromoMode, string OverstayMode)
+    string CapWindow, int ExitGraceMinutes, string PromoMode, string OverstayMode, HolidayRule? Holiday = null)
 {
     public static readonly RatePlan Default = new(10, 30, 30, "minute", null, "calendar_day", 15, "entry_time", "recalc_from_entry");
 
@@ -21,7 +41,8 @@ public sealed record RatePlan(
         (string?)o["capWindow"] ?? Default.CapWindow,
         (int?)o["exitGraceMinutes"] ?? Default.ExitGraceMinutes,
         (string?)o["promoMode"] ?? Default.PromoMode,
-        (string?)o["overstayMode"] ?? Default.OverstayMode);
+        (string?)o["overstayMode"] ?? Default.OverstayMode,
+        HolidayRule.FromJson(o["holiday"]));
 
     /// <summary>套用促銷覆寫（只覆寫有出現的欄位；dailyCap 可明確設為 null）</summary>
     public RatePlan With(JsonObject? overrides)
@@ -68,11 +89,36 @@ public static class FeeEngine
         var seconds = ms / 1000;
         var minutes = seconds / 60;
         var withinFree = plan.Precision == "minute" ? minutes <= plan.FreeMinutes : seconds <= plan.FreeMinutes * 60L;
-        if (withinFree || (plan.UnitPrice == 0 && priceAt is null)) return new FeeResult(0, 0, withinFree, false);
+        if (withinFree || (plan.UnitPrice == 0 && priceAt is null && plan.Holiday is null)) return new FeeResult(0, 0, withinFree, false);
 
         long unitSec = plan.UnitMinutes * 60L;
         int units = (int)(plan.Precision == "minute" ? CeilDiv(minutes, plan.UnitMinutes) : CeilDiv(seconds, unitSec));
         long UnitPrice(int k) => priceAt is null ? plan.UnitPrice : priceAt(entry.AddSeconds(k * unitSec));
+
+        // 平日／假日：每個計費單位依開始那天計價，每天套用當天的上限（跨日每天分開算）
+        if (plan.Holiday is { } h)
+        {
+            var days = new Dictionary<string, (long Raw, long? Cap)>();
+            var dayOrder = new List<string>();
+            for (var k = 0; k < units; k++)
+            {
+                var local = entry.AddSeconds(k * unitSec).ToOffset(Taipei);
+                var key = local.ToString("yyyy-MM-dd");
+                var hol = h.IsHoliday(local);
+                if (!days.ContainsKey(key)) { days[key] = (0, hol ? h.DailyCap : plan.DailyCap); dayOrder.Add(key); }
+                var d = days[key];
+                days[key] = (d.Raw + (hol ? h.UnitPrice : UnitPrice(k)), d.Cap);
+            }
+            long total = 0; var anyCapped = false;
+            foreach (var key in dayOrder)
+            {
+                var (raw, cap) = days[key];
+                var charged = cap is null ? raw : Math.Min(raw, cap.Value);
+                if (raw > charged) anyCapped = true;
+                total += charged;
+            }
+            return new FeeResult(total, units, false, anyCapped);
+        }
 
         if (plan.DailyCap is null)
         {

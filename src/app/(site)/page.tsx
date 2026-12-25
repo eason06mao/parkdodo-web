@@ -97,9 +97,13 @@ export default async function HomePage() {
           <table className="rate-table">
             <tbody>
               <tr><th>{RATE.freeMinutes} 分鐘內</th><td>免費（接送、臨時停靠）</td></tr>
-              <tr><th>{firstUnit}</th><td>NT$ {RATE.unitPrice}</td></tr>
-              <tr><th>之後每 {RATE.unitMinutes} 分鐘</th><td>NT$ {RATE.unitPrice}</td></tr>
-              <tr><th>收費上限</th><td>{RATE.dailyCap ? `入場起每 ${RATE.capHours} 小時最高 NT$ ${RATE.dailyCap}；超過 ${RATE.capHours} 小時重新累計` : "不設上限"}</td></tr>
+              {live.uniform ? (<>
+                <tr><th>{firstUnit}</th><td>NT$ {RATE.unitPrice}</td></tr>
+                <tr><th>之後每 {RATE.unitMinutes} 分鐘</th><td>NT$ {RATE.unitPrice}</td></tr>
+                <tr><th>收費上限</th><td>{RATE.dailyCap ? `入場起每 ${RATE.capHours} 小時最高 NT$ ${RATE.dailyCap}；超過 ${RATE.capHours} 小時重新累計` : "不設上限"}</td></tr>
+              </>) : Object.entries(live.bySite).map(([name, r]) => (
+                <tr key={name}><th>{name}</th><td>{r.text.replace(/^\d+ 分鐘內免費；/, "")}</td></tr>
+              ))}
               <tr><th>月租</th><td>每月 NT$ {RATE.monthlyPrice.toLocaleString("zh-TW")}（請來電或來信洽詢）</td></tr>
               <tr><th>付款方式</th><td>手機掃碼線上付款（本場無現金交易）</td></tr>
               <tr><th>付款後離場時間</th><td>{RATE.graceMinutes} 分鐘內出場；超過需補繳超時費用</td></tr>

@@ -11,7 +11,10 @@ const plans: RatePlan[] = [
   { ...DEFAULT_PLAN, freeMinutes: 0, unitMinutes: 60, unitPrice: 50 },
   { ...DEFAULT_PLAN, overstayMode: "from_grace_end" },
   { ...DEFAULT_PLAN, promoMode: "segmented" },
-  { ...DEFAULT_PLAN, unitPrice: 20, dailyCap: 180, capWindow: "rolling_12h" },   // 南屯、沙鹿 2026-12-14 起
+  { ...DEFAULT_PLAN, unitPrice: 20, dailyCap: 180, capWindow: "rolling_12h" },   // 沙鹿 2026-12-14 起
+  // 南屯 2026-12-25 起：平日 25／半小時、當日最高 200；假日 30、無上限（測試把 11/06 週五當國定假日、11/08 週日當補班日）
+  { ...DEFAULT_PLAN, unitPrice: 25, dailyCap: 200, capWindow: "calendar_day", holiday: { unitPrice: 30, dailyCap: null, dates: ["2026-11-06"], workdays: ["2026-11-08"] } },
+  { ...DEFAULT_PLAN, unitPrice: 25, dailyCap: 200, capWindow: "calendar_day", holiday: { unitPrice: 30, dailyCap: 250, dates: [] } },
 ];
 const promo = [{ id: "p1", name: "週末優惠", startsAt: "2026-11-07T00:00:00+08:00", endsAt: "2026-11-09T00:00:00+08:00", overrides: { unitPrice: 10, dailyCap: null } }];
 const schedules: RateSchedule[] = [

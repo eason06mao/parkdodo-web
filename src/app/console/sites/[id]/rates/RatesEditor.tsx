@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { TW_HOLIDAYS, TW_WORKDAYS } from "@/lib/billing/holidays";
 import { quote, validatePlan, type CapWindow, type OverstayMode, type Precision, type PromoMode, type Promotion, type RatePlan, type RateSchedule } from "@/lib/billing/fee";
 
 const toLocalInput = (iso: string) => {
@@ -107,6 +108,37 @@ export function RatesEditor({ siteId, initial, canEdit }: { siteId: string; init
               <span className="pd-label">{plan.dailyCap === null ? "未設定：不封頂" : "跨日的計費單位歸屬於它開始的那一天，不會多收"}</span></div>
           </fieldset>
           {planError && <p role="alert" style={{ margin: "12px 0 0", color: "var(--pd-danger)" }}>{planError}</p>}
+        </section>
+
+        <section className="pd-card" aria-labelledby="hol-h">
+          <h2 id="hol-h" className="pd-serif" style={{ margin: "0 0 6px", fontSize: 18 }}>平日／假日不同費率</h2>
+          <p className="pd-label" style={{ margin: "0 0 14px" }}>假日＝週六、週日＋國定假日（依人事總處辦公日曆表）。上面「基本費率」的單價與上限是平日；跨日停車每天分開算。</p>
+          <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 44 }}>
+              <input type="checkbox" checked={!!plan.holiday} onChange={(e) => setPlan((p) => e.target.checked
+                ? { ...p, capWindow: "calendar_day", holiday: { unitPrice: p.unitPrice, dailyCap: null, dates: TW_HOLIDAYS, workdays: TW_WORKDAYS } }
+                : (({ holiday: _h, ...rest }) => rest)(p))} />
+              假日用另一個費率
+            </label>
+            {plan.holiday && (<>
+              <div className="pd-field"><label htmlFor="hprice">假日每單位單價（元）</label>
+                <input id="hprice" type="number" min={0} className="pd-input pd-mono" value={Number.isNaN(plan.holiday.unitPrice) ? "" : plan.holiday.unitPrice}
+                  onChange={(e) => setPlan((p) => ({ ...p, holiday: { ...p.holiday!, unitPrice: e.target.value === "" ? Number.NaN : Number(e.target.value) } }))} /></div>
+              <div className="pd-field"><label htmlFor="hcap">假日當日上限（元）</label>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <label style={{ display: "flex", gap: 6, alignItems: "center", minHeight: 44, whiteSpace: "nowrap" }}>
+                    <input type="checkbox" checked={plan.holiday.dailyCap !== null} onChange={(e) => setPlan((p) => ({ ...p, holiday: { ...p.holiday!, dailyCap: e.target.checked ? Math.max(p.holiday!.unitPrice * 6, 100) : null } }))} />設定
+                  </label>
+                  <input id="hcap" type="number" className="pd-input pd-mono" disabled={plan.holiday.dailyCap === null} value={plan.holiday.dailyCap ?? ""}
+                    onChange={(e) => setPlan((p) => ({ ...p, holiday: { ...p.holiday!, dailyCap: e.target.value === "" ? Number.NaN : Number(e.target.value) } }))} />
+                </div>
+                <span className="pd-label">{plan.holiday.dailyCap === null ? "未設定：假日無上限" : "每個假日各自封頂"}</span></div>
+              <div className="pd-field"><span className="pd-label">國定假日清單</span>
+                <span>{plan.holiday.dates.length} 天（最後一天 {plan.holiday.dates[plan.holiday.dates.length - 1] ?? "—"}）</span>
+                <button type="button" className="pd-btn pd-btn--sm" style={{ marginTop: 6, alignSelf: "flex-start" }}
+                  onClick={() => setPlan((p) => ({ ...p, holiday: { ...p.holiday!, dates: TW_HOLIDAYS, workdays: TW_WORKDAYS } }))}>更新為系統最新假日表</button></div>
+            </>)}
+          </fieldset>
         </section>
 
         <section className="pd-card" aria-labelledby="adv-h">
