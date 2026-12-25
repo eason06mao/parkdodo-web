@@ -42,7 +42,8 @@ export default async function SessionPhotosPage({ params }: { params: Promise<{ 
             <h2 style={{ margin: 0, fontSize: 18 }}>{SIDE_LABEL[side]}照片</h2>
             {list.length === 0 ? (
               <p className="pd-label" style={{ margin: 0 }}>
-                {side === "exit" && !d.exitAt ? "車輛還沒出場。" : "沒有照片（後台補登、相機沒傳照片，或已超過 90 天保存期限）。"}
+                {side === "exit" && !d.exitAt ? "車輛還沒出場。" : side === "exit" ? "沒有照片（出口相機沒讀到這台車、照片還在上傳，或已超過 90 天保存期限）。"
+                  : "沒有照片（後台補登、相機沒傳照片，或已超過 90 天保存期限）。"}
               </p>
             ) : (
               <div className="pd-grid pd-grid-3" style={{ gap: 14 }}>

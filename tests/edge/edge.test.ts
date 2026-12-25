@@ -6,8 +6,9 @@ import { after, test } from "node:test";
 import pg from "pg";
 import {
   authenticate, commandResult, createPairingCode, getConfig, heartbeat, ingestEvents, pairEdge, requestGateCommand, takeCommands,
-  type EdgeEvent, type Gateway,
+  recordImage, type EdgeEvent, type Gateway,
 } from "../../src/lib/edge/service";
+import { getSessionDetail, photoPath } from "../../src/lib/sessionPhotos";
 import { liveLaneCodes, saveSnapshot, watchLane } from "../../src/lib/edge/live";
 import { saveDisplay } from "../../src/lib/displayServer";
 
@@ -366,4 +367,48 @@ t("場內監視器：工控機回報後自動建立；按「開始看」才要�
   assert.equal(await saveSnapshot(c, gw, "CAM-1", Buffer.from("jpg"), new Date()), "ok");
   assert.equal((await watchCamera(cam[0].id, c))?.jpeg.toString(), "jpg");
   assert.equal(await saveSnapshot(c, gw, "CAM-9", Buffer.from("jpg"), new Date()), "not_found");
+});
+
+const photo = async (c: pg.PoolClient, gw: Gateway, eventUid: string) => {
+  for (const kind of ["plate", "full"] as const) await recordImage(c, gw, { eventUid, kind, storagePath: `local:${eventUid}.${kind}`, bytes: 10, sha256: "x" });
+};
+
+t("出場照片：柵欄打開結束紀錄時，照片取自同一台車最後一次出口讀牌", async (c) => {
+  const { gw } = await paired(c);
+  const plate = rp();
+  const inn = ev("plate_read", "IN-1", 8, { plate, confidence: 0.9 });
+  const early = ev("plate_read", "OUT-1", 4, { plate, confidence: 0.9 });
+  const out = ev("plate_read", "OUT-1", 2, { plate, confidence: 0.9 });
+  const other = ev("plate_read", "OUT-1", 1.5, { plate: rp(), confidence: 0.9 });
+  const [r] = await ingestEvents(c, gw, [inn, early, out, other]);
+  for (const e of [inn, early, out, other]) await photo(c, gw, e.uid);
+  assert.deepEqual((await getSessionDetail(["TXG001"], r.sessionId!, c))!.photos.map((p) => p.side), ["entry", "entry"], "還沒出場不列出場照片");
+  await ingestEvents(c, gw, [ev("gate_opened", "OUT-1", 1, { plate, sessionId: r.sessionId })]);
+  const d = (await getSessionDetail(["TXG001"], r.sessionId!, c))!;
+  assert.equal(d.status, "closed");
+  assert.deepEqual(d.photos.filter((p) => p.side === "exit").map((p) => p.kind).sort(), ["full", "plate"]);
+  assert.equal(await photoPath(["TXG001"], r.sessionId!, "exit", "full", c), `local:${out.uid}.full`);
+  assert.equal(await photoPath(["TXG001"], r.sessionId!, "entry", "full", c), `local:${inn.uid}.full`);
+  assert.equal(await photoPath(["TXG002"], r.sessionId!, "exit", "full", c), null, "別站看不到");
+});
+
+t("出場照片：場內迴轉、出場很久以前的讀牌都不算；人工出場也找得到剛才的讀牌", async (c) => {
+  const { gw } = await paired(c);
+  const plate = rp();
+  const uturn = ev("plate_read", "OUT-1", 9, { plate, confidence: 0.9 });
+  const [r, u] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 10, { plate, confidence: 0.9 }), uturn]);
+  assert.deepEqual(u.decision, { action: "hold", reason: "just_entered" });
+  await photo(c, gw, uturn.uid);
+  const close = (min: number) => c.query("UPDATE parking_sessions SET status = 'closed', exit_at = $2 WHERE id = $1", [r.sessionId, ago(min)]);
+  await close(1);
+  assert.equal(await photoPath(["TXG001"], r.sessionId!, "exit", "full", c), null, "場內迴轉不是出場");
+
+  const p2 = rp();
+  const read = ev("plate_read", "OUT-1", 60, { plate: p2, confidence: 0.9 });
+  const [s2] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 120, { plate: p2, confidence: 0.9 }), read]);
+  await photo(c, gw, read.uid);
+  await c.query("UPDATE parking_sessions SET status = 'closed', exit_at = $2 WHERE id = $1", [s2.sessionId, ago(5)]);
+  assert.equal(await photoPath(["TXG001"], s2.sessionId!, "exit", "full", c), null, "超過 30 分鐘的讀牌不算");
+  await c.query("UPDATE parking_sessions SET exit_at = $2 WHERE id = $1", [s2.sessionId, ago(50)]);
+  assert.equal(await photoPath(["TXG001"], s2.sessionId!, "exit", "full", c), `local:${read.uid}.full`);
 });
