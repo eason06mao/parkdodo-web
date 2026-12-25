@@ -179,7 +179,7 @@ export interface EdgeEvent {
 export type Decision =
   | { action: "open"; reason: "entry" | "already_inside" | "paid" | "monthly" | "free" }
   | { action: "pay"; amount: number; reason: "unpaid" | "overstay" }
-  | { action: "hold"; reason: "no_entry_record" | "lane_inactive" | "low_confidence" | "full" };
+  | { action: "hold"; reason: "no_entry_record" | "lane_inactive" | "low_confidence" | "full" | "just_entered" };
 
 export interface EventResult {
   uid: string;
@@ -333,9 +333,17 @@ async function entry(db: Db, gw: Gateway, e: EdgeEvent, laneId: string, plate: s
   return { sessionId: r.rows[0].id as string, decision: { action: "open", reason: monthlyId ? "monthly" : "entry" } as Decision };
 }
 
+/** 入場後幾分鐘內，出口相機看到同一台車不開閘（防迴轉誤開） */
+export const EXIT_MIN_DWELL_MIN = 3;
+
 async function exitQuote(db: Db, gw: Gateway, e: EdgeEvent, plate: string): Promise<Omit<EventResult, "uid" | "status">> {
   const s = await findOpenSession(db, gw.siteId, plate);
   if (!s) return { decision: { action: "hold", reason: "no_entry_record" } };
+  // 剛進場就被出口相機看到：多半是在場內迴轉（南屯進出共用一條車道，12/25 BSP-8786），不開閘、不算離場。
+  // 真的要馬上離開的車，由後台遠端開閘。
+  if (new Date(e.occurredAt).getTime() - new Date(s.entry_at).getTime() < EXIT_MIN_DWELL_MIN * 60_000) {
+    return { sessionId: s.id, amount: 0, decision: { action: "hold", reason: "just_entered" } };
+  }
   // 以「入場時」判定的身分為準：同合約第二台車入場時已被判為臨停，出場照臨停收費
   if (s.session_type !== "transient") {
     return { sessionId: s.id, amount: 0, decision: { action: "open", reason: "monthly" } };

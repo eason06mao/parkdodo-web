@@ -181,6 +181,10 @@ public sealed class LaneController : IDisposable
                 if (offline) Show(new[] { "網路異常", $"{d.Amount} 元", "請按對講" }, seconds: 60, color: 1);
                 else Show(Texts("exit_unpaid", plate, d.Amount), seconds: 60, color: 3, voice: "pay");
                 break;
+            case "hold" when d.Reason == "just_entered":
+                // 剛進場就被出口相機看到（場內迴轉）：不開閘、不顯示、不等待（12/25 南屯）
+                Log.Info($"車道 {Code} {plate} 剛進場，視為場內迴轉，不開閘");
+                break;
             default: // hold
                 lock (_lock) _waiting = new Waiting(plate, sessionId, DateTimeOffset.Now, d.Reason, null);
                 Show(d.Reason == "no_entry_record" ? Texts("exit_no_record", plate) : new[] { "請稍候", "請按對講", "" }, seconds: 30, color: 1);

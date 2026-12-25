@@ -100,6 +100,20 @@ t("出口報價：10 分鐘內免費；45 分鐘收 60 元；沒有入場紀錄�
   assert.deepEqual(none.decision, { action: "hold", reason: "no_entry_record" });
 });
 
+t("剛進場 3 分鐘內出口相機看到同一台車（場內迴轉）：不開閘、不結案（12/25 南屯 BSP-8786）", async (c) => {
+  const p_TRN = rp();
+  const { gw } = await paired(c);
+  const [inn] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 1, { plate: p_TRN })]);
+  const [turn] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p_TRN })]);
+  assert.deepEqual(turn.decision, { action: "hold", reason: "just_entered" });
+  const s = await c.query("SELECT status FROM parking_sessions WHERE id = $1", [inn.sessionId]);
+  assert.equal(s.rows[0].status, "open", "還在場內");
+  // 3 分鐘後照常（免費時段內放行）
+  await c.query("UPDATE parking_sessions SET entry_at = now() - interval '4 minutes' WHERE id = $1", [inn.sessionId]);
+  const [later] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p_TRN })]);
+  assert.deepEqual(later.decision, { action: "open", reason: "free" });
+});
+
 t("付款後超過 15 分鐘才離場：從入場重算，補收差額", async (c) => {
   const p_CCC = rp();
   const { gw } = await paired(c);
