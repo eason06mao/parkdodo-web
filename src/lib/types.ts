@@ -68,6 +68,8 @@ export interface ParkingSession {
   source?: "相機" | "補登";
   /** 有入場或出場照片 */
   hasPhotos?: boolean;
+  /** 人工出場說明（例：人工出場：遙控器放行） */
+  exitNote?: string;
 }
 
 export type ContractStatus = "有效" | "即將到期" | "已過期";
