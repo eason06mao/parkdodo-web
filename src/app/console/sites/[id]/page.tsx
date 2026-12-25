@@ -52,6 +52,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <Link href={`/console/sites/${site.id}/rates`} className="pd-btn">費率設定</Link>
           <Link href={`/console/sites/${site.id}/display`} className="pd-btn">顯示板文字</Link>
+          <Link href={`/console/sites/${site.id}/staff`} className="pd-btn">管理人員車輛</Link>
           {canEdit && <button type="button" className="pd-btn">編輯基本資料</button>}
           {isHqAdmin && <button type="button" className="pd-btn">變更營運狀態</button>}
         </div>

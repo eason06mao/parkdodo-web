@@ -319,3 +319,36 @@ t("總車位：後台和顯示板設定一起改，工控機設定檔跟著變",
   assert.equal(cfg2.display.totalSpaces, 15);
   assert.equal(cfg2.display.monthlyReserve, 3);
 });
+
+t("管理人員車輛：入出場自動開閘、不收費、不算場內車數；加入名單時已在場的臨停改特殊通行（12/25）", async (c) => {
+  const { addStaffVehicle, removeStaffVehicle, listStaffVehicles } = await import("../../src/lib/staffVehicles");
+  const p = rp(), q = rp();
+  const { gw } = await paired(c);
+  const norm = (x: string) => x.replace("-", "");
+  // 先以臨停入場，再加入名單 → 改為特殊通行
+  const [inQ] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 30, { plate: q })]);
+  assert.deepEqual(await addStaffVehicle(c, { siteCode: "TXG001", plate: q, label: "CEO", actor: "test" }), { ok: true });
+  assert.equal((await c.query("SELECT session_type FROM parking_sessions WHERE id = $1", [inQ.sessionId])).rows[0].session_type, "exempt");
+  assert.equal((await addStaffVehicle(c, { siteCode: "TXG001", plate: q, label: "", actor: "test" })).ok, false, "重複加入擋下");
+  assert.equal((await addStaffVehicle(c, { siteCode: "TXG001", plate: "AB", label: "", actor: "test" })).ok, false, "車牌格式");
+
+  await addStaffVehicle(c, { siteCode: "TXG001", plate: p, label: "", actor: "test" });
+  const [inn] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 1, { plate: p })]);
+  assert.deepEqual(inn.decision, { action: "open", reason: "staff" });
+  const cfg = await getConfig(c, gw);
+  assert.ok(!cfg.openSessions.some((s) => s.plate === norm(p) || s.plate === norm(q)), "不算場內車數");
+  assert.ok(cfg.monthlyWhitelist.some((m) => m.plate === norm(p)), "斷網、滿位時工控機照樣開閘");
+  // 剛進場 1 分鐘就出場也開閘（不受迴轉規則限制）、不收費
+  const [out] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p })]);
+  assert.deepEqual(out.decision, { action: "open", reason: "staff" });
+  assert.equal(out.amount, 0);
+  // 查不到入場紀錄也放行
+  await c.query("UPDATE parking_sessions SET status = 'closed', exit_at = now() WHERE id = $1", [inn.sessionId]);
+  const [none] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p })]);
+  assert.deepEqual(none.decision, { action: "open", reason: "staff" });
+  // 移除後照一般臨停
+  const v = (await listStaffVehicles("TXG001", c)).find((x) => x.plate === p)!;
+  assert.equal(await removeStaffVehicle(c, { siteCode: "TXG001", id: v.id, actor: "test" }), true);
+  const [again] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 0, { plate: p })]);
+  assert.deepEqual(again.decision, { action: "open", reason: "entry" });
+});
