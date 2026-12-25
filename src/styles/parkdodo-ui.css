@@ -157,6 +157,10 @@ a:hover { color: var(--pd-accent-hover); }
 .pd-btn--danger { background: var(--pd-danger); border-color: var(--pd-danger); color: #FFF; }
 .pd-btn--block { width: 100%; }
 .pd-btn--lg { min-height: var(--pd-touch-mobile); font-size: 16px; border-radius: var(--pd-r-lg); }
+/* 深色頁面上的次要按鈕（即時監控「場內監控」） */
+.pd-btn--night { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.16); color: #E6EDF1; border-radius: 999px; min-height: 36px; padding: 0 14px 0 12px; gap: 8px; font-size: 14px; }
+.pd-btn--night:hover { background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.28); }
+.pd-btn--night .pd-btn-sub { opacity: .55; }
 .pd-btn--sm { min-height: 32px; padding: 0 10px; font-size: 13px; }
 .pd-btn[disabled] { opacity: .5; cursor: not-allowed; }
 
