@@ -9,6 +9,7 @@ import type { PublicRates } from "@/lib/billing/publicRate";
 import { useTaxName } from "@/lib/useTaxName";
 import { TaxHint } from "@/components/TaxHint";
 import { TappayCard, type TappaySetup } from "./TappayCard";
+import { ABANDON_MESSAGE, SWITCH_HINT, abandonPayment } from "./abandon";
 import { ClockIcon, PayShell, ResultView, fmtDateTime, fmtDuration, fmtTime } from "./ui";
 
 type Step = "plate" | "choose" | "confirm" | "card" | "redirect" | "done" | "nopay";
@@ -84,6 +85,8 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [orderNo, setOrderNo] = useState("");
+  const [info, setInfo] = useState("");
+  const [stuckOrder, setStuckOrder] = useState("");   // 同一台車有一筆街口／LINE Pay 沒付完（可放棄改用其他方式）
   const [now, setNow] = useState(() => Date.now());
 
   // 從付款失敗頁「重新付款」或出口 QR 進來時，網址帶 plate=：自動帶入並查詢
@@ -155,7 +158,7 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
     await fetchQuote(p);
   };
 
-  const restart = () => { setStep("plate"); setCandidates(null); setQuote(null); setNoPay(null); setTappay(null); setError(""); setViaChoose(false); };
+  const restart = () => { setStep("plate"); setCandidates(null); setQuote(null); setNoPay(null); setTappay(null); setError(""); setInfo(""); setStuckOrder(""); setViaChoose(false); };
 
   const pay = async () => {
     if (!quote) return;
@@ -163,7 +166,7 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
     const problem = validateInvoice(c, { paperEnabled: false });
     if (problem) { setError(problem); return; }
     if (quote.expiresAt.getTime() < Date.now()) { await fetchQuote(quote.plate); setError("金額已重新計算，請確認後再付款。"); return; }
-    setError(""); setBusy(true);
+    setError(""); setStuckOrder(""); setInfo(""); setBusy(true);
     try { if (remember) localStorage.setItem(PREF_KEY, JSON.stringify(c)); else localStorage.removeItem(PREF_KEY); } catch { /* 略過 */ }
     const res = await fetch("/api/pay/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quoteId: quote.quoteId, invoice: c }) }).catch(() => null);
     const body = await res?.json().catch(() => ({}));
@@ -171,6 +174,7 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
       setBusy(false);
       if (body?.error === "quote_expired") { await fetchQuote(quote.plate); setError("金額已重新計算，請確認後再付款。"); return; }
       if (body?.error === "already_paid") { await fetchQuote(quote.plate); return; }
+      if (body?.error === "payment_in_progress" && typeof body.orderNo === "string") { setStuckOrder(body.orderNo); return; }
       setError(body?.message ?? "目前無法付款，請稍後再試。"); return;
     }
     setOrderNo(body.orderNo);
@@ -179,6 +183,22 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
     if (body.kind === "form") submitForm(body.form.action, body.form.fields);   // 跳轉到金流付款頁；付款後回到 /pay/result
     else if (body.kind === "tappay_card") { setBusy(false); setTappay(body.tappay); setStep("card"); }   // 本頁付款（Apple Pay／Google Pay／信用卡）
     else { setBusy(false); setStep("confirm"); setError("目前無法付款，請稍後再試。"); }
+  };
+
+  /** 剛才那筆已作廢：重新報價，請車主再按一次付款（報價只能用一次） */
+  const afterSwitch = async () => {
+    setStuckOrder(""); setTappay(null);
+    if (quote && await fetchQuote(quote.plate)) setInfo("已取消剛才的付款，請再按一次「付款」，選擇其他付款方式。");
+  };
+
+  /** 放棄沒付完的街口／LINE Pay，重新建立付款（回到選付款方式） */
+  const switchMethod = async (stuck: string) => {
+    setBusy(true); setError("");
+    const r = await abandonPayment(stuck);
+    setBusy(false);
+    if (r === "released") { await afterSwitch(); return; }
+    if (r === "paid") { window.location.assign(`/pay/result?order=${encodeURIComponent(stuck)}`); return; }
+    setError(ABANDON_MESSAGE[r]);
   };
 
   const left = quote ? Math.max(0, Math.floor((quote.expiresAt.getTime() - now) / 1000)) : 0;
@@ -339,6 +359,15 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
           <button type="button" className="pp-btn" onClick={pay} disabled={busy}>
             {busy ? "處理中…" : <>付款 <span className="pp-num">{quote.amount}</span> 元</>}
           </button>
+          {info && <div className="pp-note" role="status">{info}</div>}
+          {stuckOrder && (
+            <div className="pp-note" role="alert" style={{ display: "grid", gap: 10 }}>
+              <b>剛才的街口／LINE Pay 付款還沒完成</b>
+              <span style={{ fontSize: 14 }}>{SWITCH_HINT}</span>
+              <button type="button" className="pp-btn" onClick={() => void switchMethod(stuckOrder)} disabled={busy}>{busy ? "處理中…" : "放棄剛才的付款，改用其他方式"}</button>
+              <a className="pp-btn pp-btn--ghost" href={`/pay/result?order=${encodeURIComponent(stuckOrder)}`}>查看剛才的付款結果</a>
+            </div>
+          )}
           {methodNames.length > 0 && <p className="pp-fine" style={{ textAlign: "center" }}>可使用 {methodNames.join("、")}</p>}
           <div className="pp-note">付款後請在 <b>{siteRate(quote.siteName).graceMinutes} 分鐘內</b>離場，柵欄會自動開啟</div>
           {providerNotice ? <p className="pp-fine">🔒 {providerNotice}</p> : <p className="pp-fine">付款由{providerLabel}處理。</p>}
@@ -347,7 +376,8 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
 
       {step === "card" && quote && tappay && (
         <TappayCard setup={tappay} orderNo={orderNo} amount={quote.amount} notice={providerNotice}
-          onCancel={() => { setTappay(null); setStep("confirm"); void fetchQuote(quote.plate); }} />
+          onCancel={() => { setTappay(null); setStep("confirm"); void fetchQuote(quote.plate); }}
+          onSwitch={() => void afterSwitch()} />
       )}
 
       {step === "redirect" && quote && (

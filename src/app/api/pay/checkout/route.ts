@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     const r = await checkout({ quoteId: b.quoteId, invoice: b.invoice, memberId: member?.id ?? null, origin: origin(req) });
     return NextResponse.json(r, { status: 201, headers: { "cache-control": "no-store" } });
   } catch (e) {
-    if (e instanceof PayError) return NextResponse.json({ error: e.code, message: e.message }, { status: e.status });
+    if (e instanceof PayError) return NextResponse.json({ error: e.code, message: e.message, ...(e.orderNo ? { orderNo: e.orderNo } : {}) }, { status: e.status });
     console.error("[pay checkout]", e);
     return NextResponse.json({ error: "server_error", message: "建立付款失敗，請再試一次。" }, { status: 500 });
   }

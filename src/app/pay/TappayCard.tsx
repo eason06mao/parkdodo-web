@@ -5,6 +5,7 @@
 // 取得 prime（90 秒內有效、只能用一次）後送到 /api/pay/tappay/charge 扣款。
 // 錢包按鈕只在「有開通」且「這支手機支援」時出現（iPhone Safari 才有 Apple Pay；Android Chrome 才有 Google Pay）。
 import { useEffect, useRef, useState } from "react";
+import { ABANDON_MESSAGE, SWITCH_HINT, abandonPayment } from "./abandon";
 
 interface TPDirectLike {
   setupSDK(appId: number, appKey: string, serverType: string): void;
@@ -60,8 +61,8 @@ async function loadSdk(src: string, withGooglePay: boolean): Promise<TPDirectLik
 
 const FIELD_STATUS: Record<number, string> = { 2: "格式不正確" };
 
-export function TappayCard({ setup, orderNo, amount, notice, onCancel }: {
-  setup: TappaySetup; orderNo: string; amount: number; notice?: string; onCancel: () => void;
+export function TappayCard({ setup, orderNo, amount, notice, onCancel, onSwitch }: {
+  setup: TappaySetup; orderNo: string; amount: number; notice?: string; onCancel: () => void; onSwitch?: () => void;
 }) {
   const [ready, setReady] = useState(false);
   const [canPay, setCanPay] = useState(false);
@@ -70,6 +71,14 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel }: {
   const [busy, setBusy] = useState(false);
   /** 這筆訂單已判定失敗（卡片被拒）：要回上一步重新建立付款，不能用同一筆再刷 */
   const [declined, setDeclined] = useState(false);
+  const [stuck, setStuck] = useState(false);
+  const switchMethod = async () => {
+    setBusy(true); setError("");
+    const r = await abandonPayment(orderNo);
+    if (r === "released") { onSwitch?.(); return; }
+    if (r === "paid") { window.location.assign(`/pay/result?order=${encodeURIComponent(orderNo)}`); return; }
+    setBusy(false); setError(ABANDON_MESSAGE[r]);
+  };
   const tp = useRef<TPDirectLike | null>(null);
   const [apple, setApple] = useState<"none" | "buy" | "set-up">("none");
   const [google, setGoogle] = useState(false);
@@ -164,6 +173,8 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel }: {
       }
       if (res?.ok) { window.location.assign(`/pay/result?order=${encodeURIComponent(orderNo)}`); return; }
       setBusy(false);
+      // 剛才按了街口／LINE Pay 沒付完又回來改用其他方式：讓車主自己選「放棄剛才的付款」（12/25）
+      if (body?.error === "payment_in_progress" && onSwitch) { setStuck(true); return; }
       if (body?.error === "payment_in_progress" || res?.status === 500 || !res) {
         window.location.assign(`/pay/result?order=${encodeURIComponent(orderNo)}`); return;   // 不確定有沒有扣款：到結果頁確認
       }
@@ -254,6 +265,14 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel }: {
         </div>
         {hint && <p role="status" className="pp-err" style={{ fontSize: 14 }}>{hint}</p>}
         {error && <p role="alert" className="pp-err" style={{ fontSize: 14 }}>{error}</p>}
+        {stuck && (
+          <div className="pp-note" role="alert" style={{ display: "grid", gap: 10 }}>
+            <b>剛才的街口／LINE Pay 付款還沒完成</b>
+            <span style={{ fontSize: 14 }}>{SWITCH_HINT}</span>
+            <button type="button" className="pp-btn" onClick={switchMethod} disabled={busy}>{busy ? "處理中…" : "放棄剛才的付款，改用其他方式"}</button>
+            <a className="pp-btn pp-btn--ghost" href={`/pay/result?order=${encodeURIComponent(orderNo)}`}>查看剛才的付款結果</a>
+          </div>
+        )}
         {declined ? (
           <button type="button" className="pp-btn" onClick={onCancel}>重新付款（可改用其他卡片）</button>
         ) : (

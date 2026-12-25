@@ -42,8 +42,10 @@ export async function chargeOrder(a: { orderNo: string; prime: string; origin: s
     const started = await c.query(
       "SELECT 1 FROM payment_transactions WHERE payment_order_id = $1 AND kind = 'create' AND result_status = 'charging'", [r.id]);
     if (started.rowCount) throw new PayError("這筆付款已送出，正在確認中，請勿重複付款。", 409, "payment_in_progress");
+    // 記下付款方式：街口／LINE Pay 沒付完時，車主可以放棄、改用其他方式（abandonWalletAttempt）
     await c.query(
-      "INSERT INTO payment_transactions (payment_order_id, kind, amount, result_status) VALUES ($1, 'create', $2, 'charging')", [r.id, r.amount]);
+      "INSERT INTO payment_transactions (payment_order_id, kind, amount, result_status, raw_payload) VALUES ($1, 'create', $2, 'charging', $3)",
+      [r.id, r.amount, JSON.stringify({ method })]);
     return { ...r, alreadyPaid: false };
   });
   if (o.alreadyPaid) return { next: "result", orderNo: o.order_no };
@@ -79,8 +81,8 @@ export async function chargeOrder(a: { orderNo: string; prime: string; origin: s
   // 記下 TapPay 交易編號：3D 驗證回來後用它查詢結果
   if (res.recTradeId) {
     await pool().query(
-      `UPDATE payment_transactions SET provider_txn_id = $2, raw_payload = $3
-        WHERE payment_order_id = $1 AND kind = 'create' AND result_status = 'charging'`, [o.id, res.recTradeId, raw]);
+      `UPDATE payment_transactions SET provider_txn_id = $2, raw_payload = COALESCE(raw_payload, '{}'::jsonb) || $3::jsonb
+        WHERE payment_order_id = $1 AND kind = 'create' AND result_status = 'charging'`, [o.id, res.recTradeId, JSON.stringify(raw)]);
   }
 
   if (res.status === 0 && res.paymentUrl) {
