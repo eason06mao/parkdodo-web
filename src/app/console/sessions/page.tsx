@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Chip } from "@/components/Chip";
+import { ManualExitButton } from "./ManualExitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getSessions, getSiteRecords } from "@/lib/data";
 import { dbConfigured } from "@/lib/db";
@@ -95,7 +96,11 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
                   <td className="pd-num">{r.discount !== undefined ? formatMoney(r.discount) : "—"}</td>
                   <td>{r.method ?? "—"}</td>
                   <td className="pd-mono">{r.invoiceNo ?? "—"}</td>
-                  <td><Chip tone={STATUS_TONE[r.status]}>{r.status}</Chip></td>
+                  <td>
+                    <Chip tone={STATUS_TONE[r.status]}>{r.status}</Chip>
+                    {r.exitNote && <span className="pd-label" style={{ display: "block", fontSize: 12 }}>{r.exitNote}</span>}
+                    {live && r.status !== "已出場" && <div style={{ marginTop: 6 }}><ManualExitButton id={r.id} plate={r.plate} /></div>}
+                  </td>
                 </tr>
               ))}
             </tbody>

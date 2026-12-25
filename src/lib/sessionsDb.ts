@@ -28,7 +28,8 @@ export async function listSessions(siteCodes: string[], f: SessionFilter): Promi
   args.push(SESSION_LIMIT);
   const rows = (await pool().query(
     `SELECT s.id, s.plate_no, s.session_type, s.status, s.entry_at, s.exit_at, s.total_charged, s.entry_event_uid, st.name AS site_name,
-            po.method, ir.invoice_no,
+            po.method, ir.invoice_no, s.exit_note,
+            (SELECT COALESCE(sum(amount), 0) FROM cash_receipts cr WHERE cr.session_id = s.id)::bigint AS cash,
             EXISTS (SELECT 1 FROM event_images i WHERE i.event_uid IN (s.entry_event_uid, s.exit_event_uid) AND i.created_at > now() - interval '90 days') AS has_photos
        FROM parking_sessions s
        JOIN sites st ON st.id = s.site_id
@@ -47,12 +48,13 @@ export async function listSessions(siteCodes: string[], f: SessionFilter): Promi
       entryAt: new Date(r.entry_at).toISOString(),
       exitAt: r.exit_at ? new Date(r.exit_at).toISOString() : undefined,
       fee: charged > 0 || r.status === "closed" ? charged : undefined,
-      method: r.method ?? (type === "月租" ? "月租" : undefined),
+      method: r.method ?? (Number(r.cash) > 0 ? "現金" : type === "月租" ? "月租" : undefined),
       invoiceNo: r.invoice_no ?? undefined,
       status: STATUS[r.status] ?? "待確認",
       siteName: r.site_name,
       source: r.entry_event_uid ? "相機" : "補登",
       hasPhotos: r.has_photos === true,
+      exitNote: r.exit_note ?? undefined,
     } satisfies ParkingSession;
   });
 }

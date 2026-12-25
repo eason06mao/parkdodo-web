@@ -29,6 +29,12 @@ function label(period: Period, d: string): string {
 
 export type LiveAnalytics = AnalyticsData & { siteOptions: { code: string; name: string }[]; peakText: string; noPrev: boolean; site: string };
 
+/** 營收來源：線上付款（扣退款）＋現場現金（cash_receipts） */
+const REV = `(SELECT site_id, paid_at AS t, (amount - COALESCE(refunded_amount, 0)) AS amt, COALESCE(method, '其他') AS m, amount > 0 AS counted
+                FROM payment_orders WHERE status IN ('paid','partially_refunded','refunded')
+              UNION ALL
+              SELECT site_id, received_at, amount, '現金', true FROM cash_receipts) rv`;
+
 const pctChange = (cur: number, prev: number) => (prev > 0 ? Math.round(((cur - prev) / prev) * 1000) / 10 : 0);
 
 export async function loadAnalytics(siteCodes: string[], period: Period, fromIn: string, toIn: string): Promise<LiveAnalytics> {
@@ -47,9 +53,8 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
 
   // 營收（每期）
   const rev = (await db.query(
-    `SELECT to_char(date_trunc('${tr}', paid_at AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, sum(amount - COALESCE(refunded_amount, 0))::bigint AS r, count(*)::int AS n
-       FROM payment_orders WHERE site_id = ANY($1) AND paid_at >= $2 AND paid_at < $3 AND status IN ('paid','partially_refunded','refunded')
-      GROUP BY 1`, [ids, start, end])).rows;
+    `SELECT to_char(date_trunc('${tr}', t AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, sum(amt)::bigint AS r, count(*)::int AS n
+       FROM ${REV} WHERE site_id = ANY($1) AND t >= $2 AND t < $3 GROUP BY 1`, [ids, start, end])).rows;
   // 進場、出場（每期）
   const ent = (await db.query(
     `SELECT to_char(date_trunc('${tr}', entry_at AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, count(*)::int AS n FROM parking_sessions
@@ -74,8 +79,8 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
   // 總計與前一期比較
   const totalsQ = async (a: string, z: string) => {
     const r = (await db.query(
-      `SELECT (SELECT COALESCE(sum(amount - COALESCE(refunded_amount,0)),0)::bigint FROM payment_orders WHERE site_id = ANY($1) AND paid_at >= $2 AND paid_at < $3 AND status IN ('paid','partially_refunded','refunded')) AS revenue,
-              (SELECT count(*)::int FROM payment_orders WHERE site_id = ANY($1) AND paid_at >= $2 AND paid_at < $3 AND status IN ('paid','partially_refunded','refunded') AND amount > 0) AS paid_n,
+      `SELECT (SELECT COALESCE(sum(amt),0)::bigint FROM ${REV} WHERE site_id = ANY($1) AND t >= $2 AND t < $3) AS revenue,
+              (SELECT count(*)::int FROM ${REV} WHERE site_id = ANY($1) AND t >= $2 AND t < $3 AND counted) AS paid_n,
               (SELECT count(*)::int FROM parking_sessions WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided') AS entries,
               (SELECT count(*)::int FROM gate_commands WHERE site_id = ANY($1) AND created_at >= $2 AND created_at < $3 AND command = 'open_once' AND requested_by IS NOT NULL) AS remote,
               (SELECT COALESCE(sum(EXTRACT(EPOCH FROM (LEAST(COALESCE(exit_at, now()), $3::timestamptz) - GREATEST(entry_at, $2::timestamptz)))) / 60, 0)
@@ -92,16 +97,15 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
 
   // 付款方式
   const mix = (await db.query(
-    `SELECT COALESCE(method, '其他') AS m, count(*)::int AS n FROM payment_orders
-      WHERE site_id = ANY($1) AND paid_at >= $2 AND paid_at < $3 AND status IN ('paid','partially_refunded','refunded') AND amount > 0
-      GROUP BY 1 ORDER BY 2 DESC LIMIT 5`, [ids, start, end])).rows;
+    `SELECT m, count(*)::int AS n FROM ${REV}
+      WHERE site_id = ANY($1) AND t >= $2 AND t < $3 AND counted GROUP BY 1 ORDER BY 2 DESC LIMIT 5`, [ids, start, end])).rows;
   const mixTotal = mix.reduce((t, r) => t + r.n, 0);
 
   // 各站
   const siteRows = await Promise.all(sites.map(async (s) => {
     const t = await (async () => {
       const r = (await db.query(
-        `SELECT (SELECT COALESCE(sum(amount - COALESCE(refunded_amount,0)),0)::bigint FROM payment_orders WHERE site_id = $1 AND paid_at >= $2 AND paid_at < $3 AND status IN ('paid','partially_refunded','refunded')) AS revenue,
+        `SELECT (SELECT COALESCE(sum(amt),0)::bigint FROM ${REV} WHERE site_id = $1 AND t >= $2 AND t < $3) AS revenue,
                 (SELECT count(*)::int FROM parking_sessions WHERE site_id = $1 AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided') AS entries,
                 (SELECT COALESCE(sum(EXTRACT(EPOCH FROM (LEAST(COALESCE(exit_at, now()), $3::timestamptz) - GREATEST(entry_at, $2::timestamptz)))) / 60, 0)
                    FROM parking_sessions WHERE site_id = $1 AND entry_at < $3 AND COALESCE(exit_at, now()) > $2 AND status <> 'voided') AS parked_min`,
