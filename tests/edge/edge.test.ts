@@ -131,6 +131,27 @@ t("寬限內離場放行，通過後結案並作廢授權", async (c) => {
   assert.notEqual(again.sessionId, inn.sessionId, "再次入場要建立新紀錄");
 });
 
+t("雷達還沒接：出口柵欄打開就結案，之後的通過訊號不重複處理（12/25 方案 B）", async (c) => {
+  const p_GGG = rp();
+  const { gw } = await paired(c);
+  const [inn] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 5, { plate: p_GGG })]);
+  const v0 = Number((await c.query("SELECT config_version FROM edge_gateways WHERE id = $1", [gw.id])).rows[0].config_version);
+  const [opened] = await ingestEvents(c, gw, [ev("gate_opened", "OUT-1", 0, { plate: p_GGG, payload: { by: "auto", reason: "free" } })]);
+  assert.equal(opened.sessionId, inn.sessionId);
+  const s = await c.query("SELECT status, exit_at IS NOT NULL AS has_exit FROM parking_sessions WHERE id = $1", [inn.sessionId]);
+  assert.equal(s.rows[0].status, "closed");
+  assert.equal(s.rows[0].has_exit, true);
+  const v1 = Number((await c.query("SELECT config_version FROM edge_gateways WHERE id = $1", [gw.id])).rows[0].config_version);
+  assert.ok(v1 > v0, "結案後要讓工控機重新下載場內名單");
+  const [passed] = await ingestEvents(c, gw, [ev("vehicle_passed", "OUT-1", 0, { plate: p_GGG, sessionId: inn.sessionId })]);
+  assert.equal(passed.sessionId, undefined, "已結案，通過訊號略過");
+  // 入口柵欄打開不會結案
+  const p_HHH = rp();
+  const [in2] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 1, { plate: p_HHH })]);
+  await ingestEvents(c, gw, [ev("gate_opened", "IN-1", 0, { plate: p_HHH, payload: { by: "auto" } })]);
+  assert.equal((await c.query("SELECT status FROM parking_sessions WHERE id = $1", [in2.sessionId])).rows[0].status, "open");
+});
+
 t("斷網補傳：順序亂掉也會依發生時間處理", async (c) => {
   const p_EEE = rp();
   const { gw } = await paired(c);

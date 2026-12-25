@@ -131,3 +131,19 @@ WITH cur AS (
   FROM closed c RETURNING site_id
 )
 UPDATE edge_gateways SET config_version = config_version + 1 WHERE status <> 'retired' AND site_id IN (SELECT site_id FROM ins);
+
+-- 2026-12-25 南屯：雷達「已通過」還沒接，出場一直沒記錄、場內車數只增不減。程式改成「出口柵欄打開就視為離場」；
+-- 這裡補結案「改版前」已經從出口開閘離開的車（出口有開閘紀錄、且在入場之後）。可重複執行（已結案的不會再動）。
+WITH gone AS (
+  SELECT DISTINCT ON (s.id) s.id, s.site_id, d.occurred_at, d.lane_id, d.event_uid
+    FROM parking_sessions s
+    JOIN device_events d ON d.site_id = s.site_id AND d.event_type = 'gate_opened' AND d.occurred_at > s.entry_at
+                         AND (d.payload->>'plate' = s.plate_no OR d.payload->>'sessionId' = s.id::text)
+    JOIN lanes l ON l.id = d.lane_id AND l.direction = 'exit'
+   WHERE s.status IN ('open','paid','exiting') AND s.exit_at IS NULL
+   ORDER BY s.id, d.occurred_at
+), upd AS (
+  UPDATE parking_sessions p SET status = 'closed', exit_at = g.occurred_at, exit_lane_id = g.lane_id, exit_event_uid = g.event_uid, updated_at = now()
+    FROM gone g WHERE p.id = g.id RETURNING p.site_id
+)
+UPDATE edge_gateways SET config_version = config_version + 1 WHERE status <> 'retired' AND site_id IN (SELECT site_id FROM upd);

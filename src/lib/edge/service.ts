@@ -249,6 +249,21 @@ async function previousResult(db: Db, uid: string): Promise<Partial<EventResult>
   return res ? { sessionId: res.sessionId ?? undefined, decision: res.decision ?? undefined, amount: res.amount ?? undefined } : {};
 }
 
+async function markCommandExecuted(db: Db, gw: Gateway, e: EdgeEvent) {
+  await db.query("UPDATE gate_commands SET status = 'executed', executed_at = $3 WHERE id = $1 AND site_id = $2 AND status IN ('dispatched','approved','requested')",
+    [e.payload!.commandId, gw.siteId, e.occurredAt]);
+}
+
+/** 結束停車紀錄；並讓工控機重新下載設定（場內名單），入口顯示板的剩餘車位才會跟著更新 */
+async function closeSession(db: Db, gw: Gateway, sessionId: string, e: EdgeEvent, laneId: string) {
+  await db.query(
+    `UPDATE parking_sessions SET status = 'closed', exit_at = GREATEST($2::timestamptz, entry_at), exit_lane_id = $3, exit_event_uid = $4, updated_at = now() WHERE id = $1`,
+    [sessionId, e.occurredAt, laneId, e.uid]);
+  await db.query("UPDATE exit_authorizations SET status = 'used', used_at = $2, used_lane_id = $3 WHERE session_id = $1 AND status = 'active'",
+    [sessionId, e.occurredAt, laneId]);
+  await db.query("UPDATE edge_gateways SET config_version = config_version + 1 WHERE site_id = $1 AND status <> 'retired'", [gw.siteId]);
+}
+
 async function processEvent(db: Db, gw: Gateway, e: EdgeEvent, lane: { id: string; direction: string; active: boolean }): Promise<Omit<EventResult, "uid" | "status">> {
   const plate = e.plate ? normalizePlate(e.plate) : null;
   const isEntry = lane.direction === "entry";
@@ -263,21 +278,17 @@ async function processEvent(db: Db, gw: Gateway, e: EdgeEvent, lane: { id: strin
     return {};
   }
 
-  if (e.type === "vehicle_passed" && isExit) {
+  // 出場：雷達「已通過」最準；雷達還沒接（12/25 南屯）時，出口柵欄打開就視為離場（方案 B）。
+  // 兩個訊號都會來時，先到的那個結束停車紀錄，後到的找不到在場紀錄就略過。
+  if ((e.type === "vehicle_passed" || e.type === "gate_opened") && isExit) {
+    if (e.type === "gate_opened" && e.payload && typeof e.payload.commandId === "string") await markCommandExecuted(db, gw, e);
     const s = await findOpenSession(db, gw.siteId, plate, e.sessionId);
     if (!s) return {};
-    await db.query(
-      `UPDATE parking_sessions SET status = 'closed', exit_at = GREATEST($2::timestamptz, entry_at), exit_lane_id = $3, exit_event_uid = $4, updated_at = now() WHERE id = $1`,
-      [s.id, e.occurredAt, lane.id, e.uid]);
-    await db.query("UPDATE exit_authorizations SET status = 'used', used_at = $2, used_lane_id = $3 WHERE session_id = $1 AND status = 'active'",
-      [s.id, e.occurredAt, lane.id]);
+    await closeSession(db, gw, s.id, e, lane.id);
     return { sessionId: s.id };
   }
 
-  if (e.type === "gate_opened" && e.payload && typeof e.payload.commandId === "string") {
-    await db.query("UPDATE gate_commands SET status = 'executed', executed_at = $3 WHERE id = $1 AND site_id = $2 AND status IN ('dispatched','approved','requested')",
-      [e.payload.commandId, gw.siteId, e.occurredAt]);
-  }
+  if (e.type === "gate_opened" && e.payload && typeof e.payload.commandId === "string") await markCommandExecuted(db, gw, e);
   return {};
 }
 
