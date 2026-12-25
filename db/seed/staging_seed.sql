@@ -135,3 +135,21 @@ WITH upd57 AS (
   RETURNING d.site_id)
 UPDATE edge_gateways SET config_version = config_version + 1
  WHERE status <> 'retired' AND site_id IN (SELECT site_id FROM upd57);
+
+-- 2026-12-25 業主：南屯（TXG001）依場內看板改費率——平日每半小時 25 元、當日最高 200 元（自入場起算至當日 24:00，跨日重新計費）；
+-- 假日（週六日＋國定假日，依人事總處辦公日曆表，src/lib/billing/holidays.ts）每半小時 30 元、無上限；前 10 分鐘免費；付款後 15 分鐘內離場。
+-- 跨日每天分開算。只在南屯目前生效的費率還是 12/14 那版（每半小時 20 元、沒有假日設定）時才換；已在場內的車仍依入場時的費率。
+WITH cur AS (
+  SELECT v.id, v.site_id FROM fee_rate_versions v JOIN sites s ON s.id = v.site_id
+   WHERE s.code = 'TXG001' AND v.effective_to IS NULL
+     AND (v.rules->'base'->>'unitPrice')::int = 20 AND v.rules->'base'->'holiday' IS NULL
+), closed AS (
+  UPDATE fee_rate_versions SET effective_to = now() WHERE id IN (SELECT id FROM cur) RETURNING site_id
+), ins AS (
+  INSERT INTO fee_rate_versions (site_id, version_no, rules, effective_from)
+  SELECT c.site_id, (SELECT max(version_no) + 1 FROM fee_rate_versions WHERE site_id = c.site_id),
+    '{"base":{"freeMinutes":10,"unitMinutes":30,"unitPrice":25,"precision":"minute","dailyCap":200,"capWindow":"calendar_day","exitGraceMinutes":15,"promoMode":"entry_time","overstayMode":"recalc_from_entry","holiday":{"unitPrice":30,"dailyCap":null,"dates":["2026-12-25","2027-01-01","2027-02-04","2027-02-05","2027-02-08","2027-02-09","2027-02-10","2027-03-01","2027-04-05","2027-04-06","2027-04-30","2027-06-09","2027-09-15","2027-09-28","2027-10-11","2027-10-25","2027-12-24","2027-12-31"],"workdays":[]}},"promotions":[]}',
+    now()
+  FROM closed c RETURNING site_id
+)
+UPDATE edge_gateways SET config_version = config_version + 1 WHERE status <> 'retired' AND site_id IN (SELECT site_id FROM ins);

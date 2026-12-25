@@ -117,6 +117,49 @@
    "base": {
     "freeMinutes": 10,
     "unitMinutes": 30,
+    "unitPrice": 25,
+    "precision": "minute",
+    "dailyCap": 200,
+    "capWindow": "calendar_day",
+    "exitGraceMinutes": 15,
+    "promoMode": "entry_time",
+    "overstayMode": "recalc_from_entry",
+    "holiday": {
+     "unitPrice": 30,
+     "dailyCap": null,
+     "dates": [
+      "2026-11-06"
+     ],
+     "workdays": [
+      "2026-11-08"
+     ]
+    }
+   },
+   "promotions": []
+  },
+  {
+   "base": {
+    "freeMinutes": 10,
+    "unitMinutes": 30,
+    "unitPrice": 25,
+    "precision": "minute",
+    "dailyCap": 200,
+    "capWindow": "calendar_day",
+    "exitGraceMinutes": 15,
+    "promoMode": "entry_time",
+    "overstayMode": "recalc_from_entry",
+    "holiday": {
+     "unitPrice": 30,
+     "dailyCap": 250,
+     "dates": []
+    }
+   },
+   "promotions": []
+  },
+  {
+   "base": {
+    "freeMinutes": 10,
+    "unitMinutes": 30,
     "unitPrice": 30,
     "precision": "minute",
     "dailyCap": null,
@@ -5467,7 +5510,7 @@
    "schedule": 8,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-08T16:47:13.000Z",
-   "amount": 3000
+   "amount": 1755
   },
   {
    "kind": "quote",
@@ -5502,140 +5545,140 @@
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:11:00.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:11:01.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:29:59.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:30:00.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:30:01.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T03:00:00.000Z",
-   "amount": 20
+   "amount": 60
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T03:01:01.000Z",
-   "amount": 30
-  },
-  {
-   "kind": "quote",
-   "schedule": 8,
-   "entry": "2026-11-07T10:00:00+08:00",
-   "at": "2026-11-07T03:30:00.000Z",
-   "amount": 30
-  },
-  {
-   "kind": "quote",
-   "schedule": 8,
-   "entry": "2026-11-07T10:00:00+08:00",
-   "at": "2026-11-07T04:01:01.000Z",
-   "amount": 50
-  },
-  {
-   "kind": "quote",
-   "schedule": 8,
-   "entry": "2026-11-07T10:00:00+08:00",
-   "at": "2026-11-07T06:30:00.000Z",
    "amount": 90
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T03:30:00.000Z",
+   "amount": 90
+  },
+  {
+   "kind": "quote",
+   "schedule": 8,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T04:01:01.000Z",
+   "amount": 150
+  },
+  {
+   "kind": "quote",
+   "schedule": 8,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T06:30:00.000Z",
+   "amount": 270
+  },
+  {
+   "kind": "quote",
+   "schedule": 8,
+   "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T06:31:00.000Z",
-   "amount": 100
+   "amount": 300
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T12:00:00.000Z",
-   "amount": 200
+   "amount": 600
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T13:59:59.000Z",
-   "amount": 240
+   "amount": 720
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T14:00:00.000Z",
-   "amount": 240
+   "amount": 720
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T14:01:00.000Z",
-   "amount": 250
+   "amount": 750
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T22:00:00.000Z",
-   "amount": 400
+   "amount": 1040
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-08T01:59:59.000Z",
-   "amount": 480
+   "amount": 1040
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-08T02:00:00.000Z",
-   "amount": 480
+   "amount": 1040
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-08T03:01:01.000Z",
-   "amount": 510
+   "amount": 1040
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-09T04:00:00.000Z",
-   "amount": 1000
+   "amount": 1240
   },
   {
    "kind": "quote",
@@ -5670,140 +5713,140 @@
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T15:41:30.000Z",
-   "amount": 10
+   "amount": 25
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T15:41:31.000Z",
-   "amount": 10
+   "amount": 25
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:00:29.000Z",
-   "amount": 10
+   "amount": 25
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:00:30.000Z",
-   "amount": 10
+   "amount": 25
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:00:31.000Z",
-   "amount": 10
+   "amount": 25
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:30:30.000Z",
-   "amount": 20
-  },
-  {
-   "kind": "quote",
-   "schedule": 8,
-   "entry": "2026-11-08T23:30:30+08:00",
-   "at": "2026-11-08T16:31:31.000Z",
-   "amount": 30
-  },
-  {
-   "kind": "quote",
-   "schedule": 8,
-   "entry": "2026-11-08T23:30:30+08:00",
-   "at": "2026-11-08T17:00:30.000Z",
-   "amount": 30
-  },
-  {
-   "kind": "quote",
-   "schedule": 8,
-   "entry": "2026-11-08T23:30:30+08:00",
-   "at": "2026-11-08T17:31:31.000Z",
    "amount": 50
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:31:31.000Z",
+   "amount": 75
+  },
+  {
+   "kind": "quote",
+   "schedule": 8,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T17:00:30.000Z",
+   "amount": 75
+  },
+  {
+   "kind": "quote",
+   "schedule": 8,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T17:31:31.000Z",
+   "amount": 125
+  },
+  {
+   "kind": "quote",
+   "schedule": 8,
+   "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T20:00:30.000Z",
-   "amount": 90
+   "amount": 225
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T20:01:30.000Z",
-   "amount": 100
+   "amount": 225
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T01:30:30.000Z",
-   "amount": 200
+   "amount": 225
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T03:30:29.000Z",
-   "amount": 240
+   "amount": 225
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T03:30:30.000Z",
-   "amount": 240
+   "amount": 225
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T03:31:30.000Z",
-   "amount": 250
+   "amount": 225
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T11:30:30.000Z",
-   "amount": 400
+   "amount": 225
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T15:30:29.000Z",
-   "amount": 480
+   "amount": 225
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T15:30:30.000Z",
-   "amount": 480
+   "amount": 225
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T16:31:31.000Z",
-   "amount": 510
+   "amount": 275
   },
   {
    "kind": "quote",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-10T17:30:30.000Z",
-   "amount": 1000
+   "amount": 500
   },
   {
    "kind": "exit",
@@ -5855,7 +5898,7 @@
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 20,
+   "paidAmount": 60,
    "exit": "2026-11-07T03:10:00.000Z",
    "extra": null
   },
@@ -5864,7 +5907,7 @@
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 20,
+   "paidAmount": 60,
    "exit": "2026-11-07T03:15:00.000Z",
    "extra": null
   },
@@ -5873,34 +5916,34 @@
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 20,
+   "paidAmount": 60,
    "exit": "2026-11-07T03:15:01.000Z",
-   "extra": 10
+   "extra": 30
   },
   {
    "kind": "exit",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 20,
+   "paidAmount": 60,
    "exit": "2026-11-07T03:45:00.000Z",
-   "extra": 20
+   "extra": 60
   },
   {
    "kind": "exit",
    "schedule": 8,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:56:40.000Z",
-   "paidAmount": 40,
+   "paidAmount": 120,
    "exit": "2026-11-07T05:20:00.000Z",
-   "extra": 30
+   "extra": 90
   },
   {
    "kind": "exit",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
-   "paidAmount": 20,
+   "paidAmount": 50,
    "exit": "2026-11-08T16:40:30.000Z",
    "extra": null
   },
@@ -5909,7 +5952,7 @@
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
-   "paidAmount": 20,
+   "paidAmount": 50,
    "exit": "2026-11-08T16:45:30.000Z",
    "extra": null
   },
@@ -5918,27 +5961,27 @@
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
-   "paidAmount": 20,
+   "paidAmount": 50,
    "exit": "2026-11-08T16:45:31.000Z",
-   "extra": 10
+   "extra": 25
   },
   {
    "kind": "exit",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
-   "paidAmount": 20,
+   "paidAmount": 50,
    "exit": "2026-11-08T17:15:30.000Z",
-   "extra": 20
+   "extra": 50
   },
   {
    "kind": "exit",
    "schedule": 8,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T17:27:10.000Z",
-   "paidAmount": 40,
+   "paidAmount": 100,
    "exit": "2026-11-08T18:50:30.000Z",
-   "extra": 30
+   "extra": 75
   },
   {
    "kind": "quote",
@@ -5973,140 +6016,140 @@
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T14:58:13.000Z",
-   "amount": 30
+   "amount": 25
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T14:58:14.000Z",
-   "amount": 30
+   "amount": 25
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T15:17:12.000Z",
-   "amount": 30
+   "amount": 25
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T15:17:13.000Z",
-   "amount": 30
+   "amount": 25
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T15:17:14.000Z",
-   "amount": 30
+   "amount": 25
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T15:47:13.000Z",
-   "amount": 60
+   "amount": 50
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T15:48:14.000Z",
-   "amount": 90
+   "amount": 75
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T16:17:13.000Z",
-   "amount": 90
+   "amount": 75
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T16:48:14.000Z",
-   "amount": 110
+   "amount": 135
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T19:17:13.000Z",
-   "amount": 150
+   "amount": 255
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T19:18:13.000Z",
-   "amount": 160
+   "amount": 285
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T00:47:13.000Z",
-   "amount": 260
+   "amount": 325
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T02:47:12.000Z",
-   "amount": 300
+   "amount": 325
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T02:47:13.000Z",
-   "amount": 300
+   "amount": 325
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T02:48:13.000Z",
-   "amount": 310
+   "amount": 325
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T10:47:13.000Z",
-   "amount": 460
+   "amount": 325
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T14:47:12.000Z",
-   "amount": 540
+   "amount": 325
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T14:47:13.000Z",
-   "amount": 540
+   "amount": 325
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T15:48:14.000Z",
-   "amount": 570
+   "amount": 325
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-08T16:47:13.000Z",
-   "amount": 1080
+   "amount": 600
   },
   {
    "kind": "quote",
@@ -6141,98 +6184,98 @@
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:11:00.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:11:01.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:29:59.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:30:00.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:30:01.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T03:00:00.000Z",
-   "amount": 20
+   "amount": 60
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T03:01:01.000Z",
-   "amount": 30
-  },
-  {
-   "kind": "quote",
-   "schedule": 9,
-   "entry": "2026-11-07T10:00:00+08:00",
-   "at": "2026-11-07T03:30:00.000Z",
-   "amount": 30
-  },
-  {
-   "kind": "quote",
-   "schedule": 9,
-   "entry": "2026-11-07T10:00:00+08:00",
-   "at": "2026-11-07T04:01:01.000Z",
-   "amount": 50
-  },
-  {
-   "kind": "quote",
-   "schedule": 9,
-   "entry": "2026-11-07T10:00:00+08:00",
-   "at": "2026-11-07T06:30:00.000Z",
    "amount": 90
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T03:30:00.000Z",
+   "amount": 90
+  },
+  {
+   "kind": "quote",
+   "schedule": 9,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T04:01:01.000Z",
+   "amount": 150
+  },
+  {
+   "kind": "quote",
+   "schedule": 9,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T06:30:00.000Z",
+   "amount": 250
+  },
+  {
+   "kind": "quote",
+   "schedule": 9,
+   "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T06:31:00.000Z",
-   "amount": 100
+   "amount": 250
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T12:00:00.000Z",
-   "amount": 200
+   "amount": 250
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T13:59:59.000Z",
-   "amount": 240
+   "amount": 250
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T14:00:00.000Z",
-   "amount": 240
+   "amount": 250
   },
   {
    "kind": "quote",
@@ -6246,35 +6289,35 @@
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T22:00:00.000Z",
-   "amount": 400
+   "amount": 500
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-08T01:59:59.000Z",
-   "amount": 480
+   "amount": 500
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-08T02:00:00.000Z",
-   "amount": 480
+   "amount": 500
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-08T03:01:01.000Z",
-   "amount": 510
+   "amount": 500
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-09T04:00:00.000Z",
-   "amount": 1480
+   "amount": 700
   },
   {
    "kind": "quote",
@@ -6309,56 +6352,56 @@
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T15:41:30.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T15:41:31.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:00:29.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:00:30.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:00:31.000Z",
-   "amount": 10
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:30:30.000Z",
-   "amount": 40
+   "amount": 55
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:31:31.000Z",
-   "amount": 70
+   "amount": 80
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T17:00:30.000Z",
-   "amount": 70
+   "amount": 80
   },
   {
    "kind": "quote",
@@ -6372,84 +6415,84 @@
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T20:00:30.000Z",
-   "amount": 250
+   "amount": 230
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T20:01:30.000Z",
-   "amount": 280
+   "amount": 230
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T01:30:30.000Z",
-   "amount": 580
+   "amount": 230
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T03:30:29.000Z",
-   "amount": 700
+   "amount": 230
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T03:30:30.000Z",
-   "amount": 700
+   "amount": 230
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T03:31:30.000Z",
-   "amount": 730
+   "amount": 230
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T11:30:30.000Z",
-   "amount": 1180
+   "amount": 230
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T15:30:29.000Z",
-   "amount": 1420
+   "amount": 230
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T15:30:30.000Z",
-   "amount": 1420
+   "amount": 230
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T16:31:31.000Z",
-   "amount": 1510
+   "amount": 280
   },
   {
    "kind": "quote",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-10T17:30:30.000Z",
-   "amount": 2980
+   "amount": 505
   },
   {
    "kind": "exit",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "paidAt": "2026-11-06T15:47:13.000Z",
-   "paidAmount": 60,
+   "paidAmount": 50,
    "exit": "2026-11-06T15:57:13.000Z",
    "extra": null
   },
@@ -6458,7 +6501,7 @@
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "paidAt": "2026-11-06T15:47:13.000Z",
-   "paidAmount": 60,
+   "paidAmount": 50,
    "exit": "2026-11-06T16:02:13.000Z",
    "extra": null
   },
@@ -6467,34 +6510,34 @@
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "paidAt": "2026-11-06T15:47:13.000Z",
-   "paidAmount": 60,
+   "paidAmount": 50,
    "exit": "2026-11-06T16:02:14.000Z",
-   "extra": 30
+   "extra": 25
   },
   {
    "kind": "exit",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "paidAt": "2026-11-06T15:47:13.000Z",
-   "paidAmount": 60,
+   "paidAmount": 50,
    "exit": "2026-11-06T16:32:13.000Z",
-   "extra": 40
+   "extra": 55
   },
   {
    "kind": "exit",
    "schedule": 9,
    "entry": "2026-11-06T22:47:13+08:00",
    "paidAt": "2026-11-06T16:43:53.000Z",
-   "paidAmount": 100,
+   "paidAmount": 105,
    "exit": "2026-11-06T18:07:13.000Z",
-   "extra": 30
+   "extra": 90
   },
   {
    "kind": "exit",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 20,
+   "paidAmount": 60,
    "exit": "2026-11-07T03:10:00.000Z",
    "extra": null
   },
@@ -6503,7 +6546,7 @@
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 20,
+   "paidAmount": 60,
    "exit": "2026-11-07T03:15:00.000Z",
    "extra": null
   },
@@ -6512,34 +6555,34 @@
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 20,
+   "paidAmount": 60,
    "exit": "2026-11-07T03:15:01.000Z",
-   "extra": 10
+   "extra": 30
   },
   {
    "kind": "exit",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 20,
+   "paidAmount": 60,
    "exit": "2026-11-07T03:45:00.000Z",
-   "extra": 20
+   "extra": 60
   },
   {
    "kind": "exit",
    "schedule": 9,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:56:40.000Z",
-   "paidAmount": 40,
+   "paidAmount": 120,
    "exit": "2026-11-07T05:20:00.000Z",
-   "extra": 30
+   "extra": 90
   },
   {
    "kind": "exit",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
-   "paidAmount": 40,
+   "paidAmount": 55,
    "exit": "2026-11-08T16:40:30.000Z",
    "extra": null
   },
@@ -6548,7 +6591,7 @@
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
-   "paidAmount": 40,
+   "paidAmount": 55,
    "exit": "2026-11-08T16:45:30.000Z",
    "extra": null
   },
@@ -6557,27 +6600,27 @@
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
-   "paidAmount": 40,
+   "paidAmount": 55,
    "exit": "2026-11-08T16:45:31.000Z",
-   "extra": 30
+   "extra": 25
   },
   {
    "kind": "exit",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
-   "paidAmount": 40,
+   "paidAmount": 55,
    "exit": "2026-11-08T17:15:30.000Z",
-   "extra": 60
+   "extra": 50
   },
   {
    "kind": "exit",
    "schedule": 9,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T17:27:10.000Z",
-   "paidAmount": 100,
+   "paidAmount": 105,
    "exit": "2026-11-08T18:50:30.000Z",
-   "extra": 90
+   "extra": 75
   },
   {
    "kind": "quote",
@@ -6612,140 +6655,140 @@
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T14:58:13.000Z",
-   "amount": 20
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T14:58:14.000Z",
-   "amount": 20
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T15:17:12.000Z",
-   "amount": 20
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T15:17:13.000Z",
-   "amount": 20
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T15:17:14.000Z",
-   "amount": 20
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T15:47:13.000Z",
-   "amount": 40
+   "amount": 60
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T15:48:14.000Z",
-   "amount": 60
+   "amount": 90
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T16:17:13.000Z",
-   "amount": 60
+   "amount": 90
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T16:48:14.000Z",
-   "amount": 100
+   "amount": 150
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T19:17:13.000Z",
-   "amount": 180
+   "amount": 270
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-06T19:18:13.000Z",
-   "amount": 200
+   "amount": 300
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T00:47:13.000Z",
-   "amount": 210
+   "amount": 600
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T02:47:12.000Z",
-   "amount": 210
+   "amount": 720
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T02:47:13.000Z",
-   "amount": 210
+   "amount": 720
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T02:48:13.000Z",
-   "amount": 210
+   "amount": 750
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T10:47:13.000Z",
-   "amount": 210
+   "amount": 1200
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T14:47:12.000Z",
-   "amount": 210
+   "amount": 1440
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T14:47:13.000Z",
-   "amount": 210
+   "amount": 1440
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-07T15:48:14.000Z",
-   "amount": 210
+   "amount": 1530
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "at": "2026-11-08T16:47:13.000Z",
-   "amount": 380
+   "amount": 3000
   },
   {
    "kind": "quote",
@@ -6780,140 +6823,140 @@
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:11:00.000Z",
-   "amount": 0
+   "amount": 10
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:11:01.000Z",
-   "amount": 0
+   "amount": 10
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:29:59.000Z",
-   "amount": 0
+   "amount": 10
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:30:00.000Z",
-   "amount": 0
+   "amount": 10
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T02:30:01.000Z",
-   "amount": 0
+   "amount": 10
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T03:00:00.000Z",
-   "amount": 40
+   "amount": 20
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T03:01:01.000Z",
-   "amount": 60
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T03:30:00.000Z",
-   "amount": 60
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T04:01:01.000Z",
-   "amount": 100
+   "amount": 50
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T06:30:00.000Z",
-   "amount": 150
+   "amount": 90
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T06:31:00.000Z",
-   "amount": 150
+   "amount": 100
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T12:00:00.000Z",
-   "amount": 150
+   "amount": 200
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T13:59:59.000Z",
-   "amount": 150
+   "amount": 240
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T14:00:00.000Z",
-   "amount": 150
+   "amount": 240
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T14:01:00.000Z",
-   "amount": 150
+   "amount": 250
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-07T22:00:00.000Z",
-   "amount": 300
+   "amount": 400
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-08T01:59:59.000Z",
-   "amount": 300
+   "amount": 480
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-08T02:00:00.000Z",
-   "amount": 300
+   "amount": 480
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-08T03:01:01.000Z",
-   "amount": 300
+   "amount": 510
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "at": "2026-11-09T04:00:00.000Z",
-   "amount": 450
+   "amount": 1000
   },
   {
    "kind": "quote",
@@ -6948,147 +6991,147 @@
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T15:41:30.000Z",
-   "amount": 0
+   "amount": 10
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T15:41:31.000Z",
-   "amount": 0
+   "amount": 10
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:00:29.000Z",
-   "amount": 0
+   "amount": 10
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:00:30.000Z",
-   "amount": 0
+   "amount": 10
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:00:31.000Z",
-   "amount": 0
+   "amount": 10
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:30:30.000Z",
-   "amount": 40
+   "amount": 20
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T16:31:31.000Z",
-   "amount": 60
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T17:00:30.000Z",
-   "amount": 60
+   "amount": 30
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T17:31:31.000Z",
-   "amount": 100
+   "amount": 50
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T20:00:30.000Z",
-   "amount": 170
+   "amount": 90
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-08T20:01:30.000Z",
-   "amount": 170
+   "amount": 100
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T01:30:30.000Z",
-   "amount": 170
+   "amount": 200
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T03:30:29.000Z",
-   "amount": 170
+   "amount": 240
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T03:30:30.000Z",
-   "amount": 170
+   "amount": 240
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T03:31:30.000Z",
-   "amount": 170
+   "amount": 250
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T11:30:30.000Z",
-   "amount": 170
+   "amount": 400
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T15:30:29.000Z",
-   "amount": 170
+   "amount": 480
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T15:30:30.000Z",
-   "amount": 170
+   "amount": 480
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-09T16:31:31.000Z",
-   "amount": 210
+   "amount": 510
   },
   {
    "kind": "quote",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "at": "2026-11-10T17:30:30.000Z",
-   "amount": 380
+   "amount": 1000
   },
   {
    "kind": "exit",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "paidAt": "2026-11-06T15:47:13.000Z",
-   "paidAmount": 40,
+   "paidAmount": 60,
    "exit": "2026-11-06T15:57:13.000Z",
    "extra": null
   },
@@ -7097,7 +7140,7 @@
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "paidAt": "2026-11-06T15:47:13.000Z",
-   "paidAmount": 40,
+   "paidAmount": 60,
    "exit": "2026-11-06T16:02:13.000Z",
    "extra": null
   },
@@ -7106,34 +7149,34 @@
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "paidAt": "2026-11-06T15:47:13.000Z",
-   "paidAmount": 40,
+   "paidAmount": 60,
    "exit": "2026-11-06T16:02:14.000Z",
-   "extra": 20
+   "extra": 30
   },
   {
    "kind": "exit",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "paidAt": "2026-11-06T15:47:13.000Z",
-   "paidAmount": 40,
+   "paidAmount": 60,
    "exit": "2026-11-06T16:32:13.000Z",
-   "extra": 40
+   "extra": 60
   },
   {
    "kind": "exit",
    "schedule": 10,
    "entry": "2026-11-06T22:47:13+08:00",
    "paidAt": "2026-11-06T16:43:53.000Z",
-   "paidAmount": 80,
+   "paidAmount": 120,
    "exit": "2026-11-06T18:07:13.000Z",
-   "extra": 60
+   "extra": 90
   },
   {
    "kind": "exit",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 40,
+   "paidAmount": 20,
    "exit": "2026-11-07T03:10:00.000Z",
    "extra": null
   },
@@ -7142,7 +7185,7 @@
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 40,
+   "paidAmount": 20,
    "exit": "2026-11-07T03:15:00.000Z",
    "extra": null
   },
@@ -7151,34 +7194,34 @@
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 40,
+   "paidAmount": 20,
    "exit": "2026-11-07T03:15:01.000Z",
-   "extra": 20
+   "extra": 10
   },
   {
    "kind": "exit",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:00:00.000Z",
-   "paidAmount": 40,
+   "paidAmount": 20,
    "exit": "2026-11-07T03:45:00.000Z",
-   "extra": 40
+   "extra": 20
   },
   {
    "kind": "exit",
    "schedule": 10,
    "entry": "2026-11-07T10:00:00+08:00",
    "paidAt": "2026-11-07T03:56:40.000Z",
-   "paidAmount": 80,
+   "paidAmount": 40,
    "exit": "2026-11-07T05:20:00.000Z",
-   "extra": 60
+   "extra": 30
   },
   {
    "kind": "exit",
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
-   "paidAmount": 40,
+   "paidAmount": 20,
    "exit": "2026-11-08T16:40:30.000Z",
    "extra": null
   },
@@ -7187,7 +7230,7 @@
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
-   "paidAmount": 40,
+   "paidAmount": 20,
    "exit": "2026-11-08T16:45:30.000Z",
    "extra": null
   },
@@ -7196,13 +7239,1291 @@
    "schedule": 10,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
+   "paidAmount": 20,
+   "exit": "2026-11-08T16:45:31.000Z",
+   "extra": 10
+  },
+  {
+   "kind": "exit",
+   "schedule": 10,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "paidAt": "2026-11-08T16:30:30.000Z",
+   "paidAmount": 20,
+   "exit": "2026-11-08T17:15:30.000Z",
+   "extra": 20
+  },
+  {
+   "kind": "exit",
+   "schedule": 10,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "paidAt": "2026-11-08T17:27:10.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-08T18:50:30.000Z",
+   "extra": 30
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:47:13.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:48:12.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:57:13.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:58:12.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:58:13.000Z",
+   "amount": 30
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:58:14.000Z",
+   "amount": 30
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T15:17:12.000Z",
+   "amount": 30
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T15:17:13.000Z",
+   "amount": 30
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T15:17:14.000Z",
+   "amount": 30
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T15:47:13.000Z",
+   "amount": 60
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T15:48:14.000Z",
+   "amount": 90
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T16:17:13.000Z",
+   "amount": 90
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T16:48:14.000Z",
+   "amount": 110
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T19:17:13.000Z",
+   "amount": 150
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T19:18:13.000Z",
+   "amount": 160
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T00:47:13.000Z",
+   "amount": 260
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T02:47:12.000Z",
+   "amount": 300
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T02:47:13.000Z",
+   "amount": 300
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T02:48:13.000Z",
+   "amount": 310
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T10:47:13.000Z",
+   "amount": 460
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T14:47:12.000Z",
+   "amount": 540
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T14:47:13.000Z",
+   "amount": 540
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T15:48:14.000Z",
+   "amount": 570
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-08T16:47:13.000Z",
+   "amount": 1080
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:00:00.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:00:59.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:10:00.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:10:59.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:11:00.000Z",
+   "amount": 10
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:11:01.000Z",
+   "amount": 10
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:29:59.000Z",
+   "amount": 10
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:30:00.000Z",
+   "amount": 10
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:30:01.000Z",
+   "amount": 10
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T03:00:00.000Z",
+   "amount": 20
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T03:01:01.000Z",
+   "amount": 30
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T03:30:00.000Z",
+   "amount": 30
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T04:01:01.000Z",
+   "amount": 50
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T06:30:00.000Z",
+   "amount": 90
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T06:31:00.000Z",
+   "amount": 100
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T12:00:00.000Z",
+   "amount": 200
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T13:59:59.000Z",
+   "amount": 240
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T14:00:00.000Z",
+   "amount": 240
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T14:01:00.000Z",
+   "amount": 250
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T22:00:00.000Z",
+   "amount": 400
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-08T01:59:59.000Z",
+   "amount": 480
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-08T02:00:00.000Z",
+   "amount": 480
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-08T03:01:01.000Z",
+   "amount": 510
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-09T04:00:00.000Z",
+   "amount": 1480
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:30:30.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:31:29.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:40:30.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:41:29.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:41:30.000Z",
+   "amount": 10
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:41:31.000Z",
+   "amount": 10
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:00:29.000Z",
+   "amount": 10
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:00:30.000Z",
+   "amount": 10
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:00:31.000Z",
+   "amount": 10
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:30:30.000Z",
+   "amount": 40
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:31:31.000Z",
+   "amount": 70
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T17:00:30.000Z",
+   "amount": 70
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T17:31:31.000Z",
+   "amount": 130
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T20:00:30.000Z",
+   "amount": 250
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T20:01:30.000Z",
+   "amount": 280
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T01:30:30.000Z",
+   "amount": 580
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T03:30:29.000Z",
+   "amount": 700
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T03:30:30.000Z",
+   "amount": 700
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T03:31:30.000Z",
+   "amount": 730
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T11:30:30.000Z",
+   "amount": 1180
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T15:30:29.000Z",
+   "amount": 1420
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T15:30:30.000Z",
+   "amount": 1420
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T16:31:31.000Z",
+   "amount": 1510
+  },
+  {
+   "kind": "quote",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-10T17:30:30.000Z",
+   "amount": 2980
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "paidAt": "2026-11-06T15:47:13.000Z",
+   "paidAmount": 60,
+   "exit": "2026-11-06T15:57:13.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "paidAt": "2026-11-06T15:47:13.000Z",
+   "paidAmount": 60,
+   "exit": "2026-11-06T16:02:13.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "paidAt": "2026-11-06T15:47:13.000Z",
+   "paidAmount": 60,
+   "exit": "2026-11-06T16:02:14.000Z",
+   "extra": 30
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "paidAt": "2026-11-06T15:47:13.000Z",
+   "paidAmount": 60,
+   "exit": "2026-11-06T16:32:13.000Z",
+   "extra": 40
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "paidAt": "2026-11-06T16:43:53.000Z",
+   "paidAmount": 100,
+   "exit": "2026-11-06T18:07:13.000Z",
+   "extra": 30
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "paidAt": "2026-11-07T03:00:00.000Z",
+   "paidAmount": 20,
+   "exit": "2026-11-07T03:10:00.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "paidAt": "2026-11-07T03:00:00.000Z",
+   "paidAmount": 20,
+   "exit": "2026-11-07T03:15:00.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "paidAt": "2026-11-07T03:00:00.000Z",
+   "paidAmount": 20,
+   "exit": "2026-11-07T03:15:01.000Z",
+   "extra": 10
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "paidAt": "2026-11-07T03:00:00.000Z",
+   "paidAmount": 20,
+   "exit": "2026-11-07T03:45:00.000Z",
+   "extra": 20
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "paidAt": "2026-11-07T03:56:40.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-07T05:20:00.000Z",
+   "extra": 30
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "paidAt": "2026-11-08T16:30:30.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-08T16:40:30.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "paidAt": "2026-11-08T16:30:30.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-08T16:45:30.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "paidAt": "2026-11-08T16:30:30.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-08T16:45:31.000Z",
+   "extra": 30
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "paidAt": "2026-11-08T16:30:30.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-08T17:15:30.000Z",
+   "extra": 60
+  },
+  {
+   "kind": "exit",
+   "schedule": 11,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "paidAt": "2026-11-08T17:27:10.000Z",
+   "paidAmount": 100,
+   "exit": "2026-11-08T18:50:30.000Z",
+   "extra": 90
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:47:13.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:48:12.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:57:13.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:58:12.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:58:13.000Z",
+   "amount": 20
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T14:58:14.000Z",
+   "amount": 20
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T15:17:12.000Z",
+   "amount": 20
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T15:17:13.000Z",
+   "amount": 20
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T15:17:14.000Z",
+   "amount": 20
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T15:47:13.000Z",
+   "amount": 40
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T15:48:14.000Z",
+   "amount": 60
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T16:17:13.000Z",
+   "amount": 60
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T16:48:14.000Z",
+   "amount": 100
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T19:17:13.000Z",
+   "amount": 180
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-06T19:18:13.000Z",
+   "amount": 200
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T00:47:13.000Z",
+   "amount": 210
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T02:47:12.000Z",
+   "amount": 210
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T02:47:13.000Z",
+   "amount": 210
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T02:48:13.000Z",
+   "amount": 210
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T10:47:13.000Z",
+   "amount": 210
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T14:47:12.000Z",
+   "amount": 210
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T14:47:13.000Z",
+   "amount": 210
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-07T15:48:14.000Z",
+   "amount": 210
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "at": "2026-11-08T16:47:13.000Z",
+   "amount": 380
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:00:00.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:00:59.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:10:00.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:10:59.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:11:00.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:11:01.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:29:59.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:30:00.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T02:30:01.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T03:00:00.000Z",
+   "amount": 40
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T03:01:01.000Z",
+   "amount": 60
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T03:30:00.000Z",
+   "amount": 60
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T04:01:01.000Z",
+   "amount": 100
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T06:30:00.000Z",
+   "amount": 150
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T06:31:00.000Z",
+   "amount": 150
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T12:00:00.000Z",
+   "amount": 150
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T13:59:59.000Z",
+   "amount": 150
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T14:00:00.000Z",
+   "amount": 150
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T14:01:00.000Z",
+   "amount": 150
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-07T22:00:00.000Z",
+   "amount": 300
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-08T01:59:59.000Z",
+   "amount": 300
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-08T02:00:00.000Z",
+   "amount": 300
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-08T03:01:01.000Z",
+   "amount": 300
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "at": "2026-11-09T04:00:00.000Z",
+   "amount": 450
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:30:30.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:31:29.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:40:30.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:41:29.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:41:30.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T15:41:31.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:00:29.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:00:30.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:00:31.000Z",
+   "amount": 0
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:30:30.000Z",
+   "amount": 40
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T16:31:31.000Z",
+   "amount": 60
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T17:00:30.000Z",
+   "amount": 60
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T17:31:31.000Z",
+   "amount": 100
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T20:00:30.000Z",
+   "amount": 170
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-08T20:01:30.000Z",
+   "amount": 170
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T01:30:30.000Z",
+   "amount": 170
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T03:30:29.000Z",
+   "amount": 170
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T03:30:30.000Z",
+   "amount": 170
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T03:31:30.000Z",
+   "amount": 170
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T11:30:30.000Z",
+   "amount": 170
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T15:30:29.000Z",
+   "amount": 170
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T15:30:30.000Z",
+   "amount": 170
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-09T16:31:31.000Z",
+   "amount": 210
+  },
+  {
+   "kind": "quote",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "at": "2026-11-10T17:30:30.000Z",
+   "amount": 380
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "paidAt": "2026-11-06T15:47:13.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-06T15:57:13.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "paidAt": "2026-11-06T15:47:13.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-06T16:02:13.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "paidAt": "2026-11-06T15:47:13.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-06T16:02:14.000Z",
+   "extra": 20
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "paidAt": "2026-11-06T15:47:13.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-06T16:32:13.000Z",
+   "extra": 40
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-06T22:47:13+08:00",
+   "paidAt": "2026-11-06T16:43:53.000Z",
+   "paidAmount": 80,
+   "exit": "2026-11-06T18:07:13.000Z",
+   "extra": 60
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "paidAt": "2026-11-07T03:00:00.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-07T03:10:00.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "paidAt": "2026-11-07T03:00:00.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-07T03:15:00.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "paidAt": "2026-11-07T03:00:00.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-07T03:15:01.000Z",
+   "extra": 20
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "paidAt": "2026-11-07T03:00:00.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-07T03:45:00.000Z",
+   "extra": 40
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-07T10:00:00+08:00",
+   "paidAt": "2026-11-07T03:56:40.000Z",
+   "paidAmount": 80,
+   "exit": "2026-11-07T05:20:00.000Z",
+   "extra": 60
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "paidAt": "2026-11-08T16:30:30.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-08T16:40:30.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "paidAt": "2026-11-08T16:30:30.000Z",
+   "paidAmount": 40,
+   "exit": "2026-11-08T16:45:30.000Z",
+   "extra": null
+  },
+  {
+   "kind": "exit",
+   "schedule": 12,
+   "entry": "2026-11-08T23:30:30+08:00",
+   "paidAt": "2026-11-08T16:30:30.000Z",
    "paidAmount": 40,
    "exit": "2026-11-08T16:45:31.000Z",
    "extra": 20
   },
   {
    "kind": "exit",
-   "schedule": 10,
+   "schedule": 12,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T16:30:30.000Z",
    "paidAmount": 40,
@@ -7211,7 +8532,7 @@
   },
   {
    "kind": "exit",
-   "schedule": 10,
+   "schedule": 12,
    "entry": "2026-11-08T23:30:30+08:00",
    "paidAt": "2026-11-08T17:27:10.000Z",
    "paidAmount": 80,
