@@ -1,6 +1,7 @@
 // 後台「車輛進出紀錄」：有雲端資料庫時讀真實的停車紀錄（工控機入出場、後台補登、繳費頁付款）。
 import { pool } from "./db";
 import { displayPlate, normalizePlate } from "./edge/service";
+import { exitPhotoUidSql } from "./sessionPhotos";
 import type { ParkingSession, SessionStatus, SessionType } from "./types";
 
 export interface SessionFilter { plate?: string; date?: string; status?: string; type?: string; site?: string }
@@ -30,7 +31,7 @@ export async function listSessions(siteCodes: string[], f: SessionFilter): Promi
     `SELECT s.id, s.plate_no, s.session_type, s.status, s.entry_at, s.exit_at, s.total_charged, s.entry_event_uid, st.name AS site_name,
             po.method, ir.invoice_no, s.exit_note,
             (SELECT COALESCE(sum(amount), 0) FROM cash_receipts cr WHERE cr.session_id = s.id)::bigint AS cash,
-            EXISTS (SELECT 1 FROM event_images i WHERE i.event_uid IN (s.entry_event_uid, s.exit_event_uid) AND i.created_at > now() - interval '90 days') AS has_photos
+            EXISTS (SELECT 1 FROM event_images i WHERE i.event_uid IN (s.entry_event_uid, ${exitPhotoUidSql("s")}) AND i.created_at > now() - interval '90 days') AS has_photos
        FROM parking_sessions s
        JOIN sites st ON st.id = s.site_id
        LEFT JOIN LATERAL (SELECT id, method FROM payment_orders WHERE session_id = s.id AND status = 'paid' ORDER BY paid_at DESC LIMIT 1) po ON true
