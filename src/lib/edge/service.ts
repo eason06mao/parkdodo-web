@@ -135,9 +135,11 @@ export async function getConfig(db: Db, gw: Gateway) {
     `SELECT v.plate_no, c.contract_no, c.ends_on FROM monthly_contracts c
      JOIN contract_vehicles cv ON cv.contract_id = c.id JOIN vehicles v ON v.id = cv.vehicle_id
      WHERE c.site_id = $1 AND c.status = 'active' AND (now() AT TIME ZONE 'Asia/Taipei')::date BETWEEN COALESCE(c.activates_on, c.starts_on) AND c.ends_on`, [gw.siteId])).rows;
+  // 管理人員車輛（特殊通行）不算場內車數；名單也放進月租白名單，斷網、滿位時一樣開閘
   const open = (await db.query(
-    "SELECT id, plate_no, entry_at, total_charged FROM parking_sessions WHERE site_id = $1 AND status IN ('open','paid','exiting')",
+    "SELECT id, plate_no, entry_at, total_charged FROM parking_sessions WHERE site_id = $1 AND status IN ('open','paid','exiting') AND session_type <> 'exempt'",
     [gw.siteId])).rows;
+  const staff = (await db.query("SELECT plate_no FROM staff_vehicles WHERE site_id = $1", [gw.siteId])).rows;
   return {
     protocol: EDGE_PROTOCOL,
     configVersion: gw.configVersion,
@@ -152,7 +154,10 @@ export async function getConfig(db: Db, gw: Gateway) {
     rates: rate?.schedule ?? null,
     rateVersionId: rate?.id ?? null,
     exitAuthorizations: auths.map((a) => ({ plate: a.plate_no, sessionId: a.session_id, validUntil: new Date(a.valid_until).toISOString() })),
-    monthlyWhitelist: monthly.map((m) => ({ plate: m.plate_no, contractNo: m.contract_no, endsOn: m.ends_on instanceof Date ? m.ends_on.toISOString().slice(0, 10) : m.ends_on })),
+    monthlyWhitelist: [
+      ...monthly.map((m) => ({ plate: m.plate_no, contractNo: m.contract_no, endsOn: m.ends_on instanceof Date ? m.ends_on.toISOString().slice(0, 10) : m.ends_on })),
+      ...staff.map((v) => ({ plate: v.plate_no, contractNo: "STAFF", endsOn: "2099-12-31" })),
+    ],
     openSessions: open.map((s) => ({ id: s.id, plate: s.plate_no, entryAt: new Date(s.entry_at).toISOString(), paid: Number(s.total_charged) })),
     payUrlBase: process.env.PUBLIC_BASE_URL ? `${process.env.PUBLIC_BASE_URL}/pay?site=${site.code}` : null,
     display: await edgeDisplayConfig(db, site.code, Number(site.total_spaces)),
@@ -177,7 +182,7 @@ export interface EdgeEvent {
 }
 
 export type Decision =
-  | { action: "open"; reason: "entry" | "already_inside" | "paid" | "monthly" | "free" }
+  | { action: "open"; reason: "entry" | "already_inside" | "paid" | "monthly" | "free" | "staff" }
   | { action: "pay"; amount: number; reason: "unpaid" | "overstay" }
   | { action: "hold"; reason: "no_entry_record" | "lane_inactive" | "low_confidence" | "full" | "just_entered" };
 
@@ -302,6 +307,10 @@ async function findOpenSession(db: Db, siteId: string, plate: string | null, ses
   return r.rows[0] ?? null;
 }
 
+async function isStaff(db: Db, siteId: string, plate: string): Promise<boolean> {
+  return ((await db.query("SELECT 1 FROM staff_vehicles WHERE site_id = $1 AND plate_no = $2", [siteId, plate])).rowCount ?? 0) > 0;
+}
+
 async function isMonthly(db: Db, siteId: string, plate: string, at: string): Promise<string | null> {
   const r = await db.query(
     `SELECT c.id FROM monthly_contracts c JOIN contract_vehicles cv ON cv.contract_id = c.id JOIN vehicles v ON v.id = cv.vehicle_id
@@ -315,6 +324,15 @@ async function entry(db: Db, gw: Gateway, e: EdgeEvent, laneId: string, plate: s
   if (existing) {
     // 同一台車已在場內（例如前一次出場沒拍到）：仍放行入場，但不重複建立紀錄，交由例外處理
     return { sessionId: existing.id as string, decision: { action: "open", reason: "already_inside" } as Decision };
+  }
+  if (await isStaff(db, gw.siteId, plate)) {
+    // 管理人員車輛：記為特殊通行（不收費、不算車位、不列入營運統計）；讓工控機重新下載場內名單（把它從車數拿掉）
+    const r = await db.query(
+      `INSERT INTO parking_sessions (site_id, org_id, plate_no, session_type, entry_lane_id, entry_event_uid, entry_at, entry_confidence)
+       VALUES ($1, $2, $3, 'exempt', $4, $5, $6, $7) RETURNING id`,
+      [gw.siteId, gw.orgId, plate, laneId, e.uid, e.occurredAt, e.confidence != null ? Math.round(e.confidence * 10000) / 100 : null]);
+    await db.query("UPDATE edge_gateways SET config_version = config_version + 1 WHERE site_id = $1 AND status <> 'retired'", [gw.siteId]);
+    return { sessionId: r.rows[0].id as string, decision: { action: "open", reason: "staff" } as Decision };
   }
   let monthlyId = await isMonthly(db, gw.siteId, plate, e.occurredAt);
   if (monthlyId) {
@@ -338,6 +356,10 @@ export const EXIT_MIN_DWELL_MIN = 3;
 
 async function exitQuote(db: Db, gw: Gateway, e: EdgeEvent, plate: string): Promise<Omit<EventResult, "uid" | "status">> {
   const s = await findOpenSession(db, gw.siteId, plate);
+  // 管理人員車輛：一律放行（含查不到入場紀錄時）
+  if (s?.session_type === "exempt" || ((!s || s.session_type === "transient") && await isStaff(db, gw.siteId, plate))) {
+    return { ...(s ? { sessionId: s.id } : {}), amount: 0, decision: { action: "open", reason: "staff" } };
+  }
   if (!s) return { decision: { action: "hold", reason: "no_entry_record" } };
   // 剛進場就被出口相機看到：多半是在場內迴轉（南屯進出共用一條車道，12/25 BSP-8786），不開閘、不算離場。
   // 真的要馬上離開的車，由後台遠端開閘。

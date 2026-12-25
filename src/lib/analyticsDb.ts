@@ -58,10 +58,10 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
   // 進場、出場（每期）
   const ent = (await db.query(
     `SELECT to_char(date_trunc('${tr}', entry_at AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, count(*)::int AS n FROM parking_sessions
-      WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided' GROUP BY 1`, [ids, start, end])).rows;
+      WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided' AND session_type <> 'exempt' GROUP BY 1`, [ids, start, end])).rows;
   const ext = (await db.query(
     `SELECT to_char(date_trunc('${tr}', exit_at AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, count(*)::int AS n FROM parking_sessions
-      WHERE site_id = ANY($1) AND exit_at >= $2 AND exit_at < $3 AND status <> 'voided' GROUP BY 1`, [ids, start, end])).rows;
+      WHERE site_id = ANY($1) AND exit_at >= $2 AND exit_at < $3 AND status <> 'voided' AND session_type <> 'exempt' GROUP BY 1`, [ids, start, end])).rows;
 
   // 期別清單（從起點到迄日，每期一格，沒資料也顯示 0）
   const buckets = (await db.query(
@@ -81,10 +81,10 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
     const r = (await db.query(
       `SELECT (SELECT COALESCE(sum(amt),0)::bigint FROM ${REV} WHERE site_id = ANY($1) AND t >= $2 AND t < $3) AS revenue,
               (SELECT count(*)::int FROM ${REV} WHERE site_id = ANY($1) AND t >= $2 AND t < $3 AND counted) AS paid_n,
-              (SELECT count(*)::int FROM parking_sessions WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided') AS entries,
+              (SELECT count(*)::int FROM parking_sessions WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided' AND session_type <> 'exempt') AS entries,
               (SELECT count(*)::int FROM gate_commands WHERE site_id = ANY($1) AND created_at >= $2 AND created_at < $3 AND command = 'open_once' AND requested_by IS NOT NULL) AS remote,
               (SELECT COALESCE(sum(EXTRACT(EPOCH FROM (LEAST(COALESCE(exit_at, now()), $3::timestamptz) - GREATEST(entry_at, $2::timestamptz)))) / 60, 0)
-                 FROM parking_sessions WHERE site_id = ANY($1) AND entry_at < $3 AND COALESCE(exit_at, now()) > $2 AND status <> 'voided') AS parked_min`,
+                 FROM parking_sessions WHERE site_id = ANY($1) AND entry_at < $3 AND COALESCE(exit_at, now()) > $2 AND status <> 'voided' AND session_type <> 'exempt') AS parked_min`,
       [ids, a, z])).rows[0];
     const minutes = Math.max(1, (Math.min(Date.parse(z), Date.now()) - Date.parse(a)) / 60_000);
     const occ = spaces > 0 ? Math.min(100, Math.round((Number(r.parked_min) / (spaces * minutes)) * 1000) / 10) : 0;
@@ -106,9 +106,9 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
     const t = await (async () => {
       const r = (await db.query(
         `SELECT (SELECT COALESCE(sum(amt),0)::bigint FROM ${REV} WHERE site_id = $1 AND t >= $2 AND t < $3) AS revenue,
-                (SELECT count(*)::int FROM parking_sessions WHERE site_id = $1 AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided') AS entries,
+                (SELECT count(*)::int FROM parking_sessions WHERE site_id = $1 AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided' AND session_type <> 'exempt') AS entries,
                 (SELECT COALESCE(sum(EXTRACT(EPOCH FROM (LEAST(COALESCE(exit_at, now()), $3::timestamptz) - GREATEST(entry_at, $2::timestamptz)))) / 60, 0)
-                   FROM parking_sessions WHERE site_id = $1 AND entry_at < $3 AND COALESCE(exit_at, now()) > $2 AND status <> 'voided') AS parked_min`,
+                   FROM parking_sessions WHERE site_id = $1 AND entry_at < $3 AND COALESCE(exit_at, now()) > $2 AND status <> 'voided' AND session_type <> 'exempt') AS parked_min`,
         [s.id, start, end])).rows[0];
       return r;
     })();
@@ -124,7 +124,7 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
   // 熱力圖：星期 × 小時的進場數，分 5 級
   const heat = (await db.query(
     `SELECT EXTRACT(ISODOW FROM entry_at AT TIME ZONE 'Asia/Taipei')::int AS d, EXTRACT(HOUR FROM entry_at AT TIME ZONE 'Asia/Taipei')::int AS h, count(*)::int AS n
-       FROM parking_sessions WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided' GROUP BY 1, 2`, [ids, start, end])).rows;
+       FROM parking_sessions WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided' AND session_type <> 'exempt' GROUP BY 1, 2`, [ids, start, end])).rows;
   const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
   for (const r of heat) grid[r.d - 1][r.h] = r.n;
   const hmax = Math.max(0, ...grid.flat());
@@ -136,7 +136,7 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
   const stay = (await db.query(
     `SELECT COALESCE(avg(EXTRACT(EPOCH FROM (exit_at - entry_at)) / 60), 0)::int AS m,
             COALESCE(round(100.0 * count(*) FILTER (WHERE session_type = 'transient') / NULLIF(count(*), 0)), 0)::int AS share
-       FROM parking_sessions WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided'`, [ids, start, end])).rows[0];
+       FROM parking_sessions WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided' AND session_type <> 'exempt'`, [ids, start, end])).rows[0];
 
   return {
     period, from, to, points, totals,
