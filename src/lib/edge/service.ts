@@ -355,7 +355,7 @@ async function entry(db: Db, gw: Gateway, e: EdgeEvent, laneId: string, plate: s
 }
 
 /** 入場後幾分鐘內，出口相機看到同一台車不開閘（防迴轉誤開） */
-export const EXIT_MIN_DWELL_MIN = 3;
+export const EXIT_MIN_DWELL_MIN = 2;
 
 async function exitQuote(db: Db, gw: Gateway, e: EdgeEvent, plate: string): Promise<Omit<EventResult, "uid" | "status">> {
   const s = await findOpenSession(db, gw.siteId, plate);
