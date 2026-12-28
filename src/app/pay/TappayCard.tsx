@@ -256,9 +256,9 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel, onSwitch 
         {/* 錢包區塊一直留在畫面上（Google Pay 按鈕要畫進固定的容器），沒有可用的錢包或已選信用卡時隱藏 */}
         <div style={{ display: showWallets && !cardShown ? "flex" : "none", flexDirection: "column", gap: 10 }}>
           {apple !== "none" && (
-            // 跟街口、LINE Pay 同一款整列樣式（12/28 業主）；左邊的標誌由 Safari 依 Apple 規範自己畫，不是我們畫的
+            // 跟街口、LINE Pay 同一款整列樣式（12/28 業主）；左邊的標誌是 Safari 內建的 Apple Pay 標誌圖（-webkit-named-image），跟街口方塊同尺寸
             <button type="button" className="pp-pay-row" onClick={payApple} disabled={busy} aria-label="使用 Apple Pay 付款">
-              <span aria-hidden className={`pd-apple-pay pd-apple-pay-mark pd-apple-pay--${apple}`} />
+              <span aria-hidden className="pp-pay-badge pp-pay-badge--apple" />
               <span style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
                 <b style={{ fontSize: 17 }}>Apple Pay</b>
                 <span style={{ fontSize: 13, color: "var(--pp-grey)" }}>{apple === "set-up" ? "先在錢包加入卡片，再完成付款" : "用 Face ID 或 Touch ID 快速付款"}</span>
