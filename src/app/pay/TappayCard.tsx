@@ -72,6 +72,8 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel, onSwitch 
   /** 這筆訂單已判定失敗（卡片被拒）：要回上一步重新建立付款，不能用同一筆再刷 */
   const [declined, setDeclined] = useState(false);
   const [stuck, setStuck] = useState(false);
+  /** 版本 3（12/28 業主）：先平均列出付款方式，點「信用卡」才展開卡號欄位 */
+  const [cardOpen, setCardOpen] = useState(false);
   const switchMethod = async () => {
     setBusy(true); setError("");
     const r = await abandonPayment(orderNo);
@@ -228,7 +230,11 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel, onSwitch 
   const appPay = !!(ready && ((setup.linePay && tp.current?.linePay) || (setup.jkoPay && tp.current?.jkoPay)));
 
   const box = { border: "2px solid #D5DCDF", borderRadius: 12, padding: "13px 14px", height: 52, background: "#F8FAFA", boxSizing: "border-box" } as const;
-  const showWallets = !declined && (apple !== "none" || google || appPay);
+  const showWallets = ready && !declined && (apple !== "none" || google || appPay);
+  // 沒有其他付款方式可選（或卡片被拒要重來）時，直接顯示卡號欄位；載入中先都不顯示，避免卡號欄位閃一下
+  const cardShown = cardOpen || declined || (ready && !showWallets);
+  // 卡號欄位是 TapPay 的 iframe，一開始就要畫好；收起時只是摺疊，不拿掉
+  const collapsed = { height: 0, overflow: "hidden", visibility: "hidden" } as const;
   return (
     <>
       <section className="pp-card" aria-label="付款金額" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
@@ -237,9 +243,18 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel, onSwitch 
       </section>
 
       <section className="pp-card" aria-label="付款方式" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <h2 className="pp-h" style={{ margin: 0 }}>選擇付款方式</h2>
-        {/* 錢包區塊一直留在畫面上（Google Pay 按鈕要畫進固定的容器），沒有可用的錢包時隱藏 */}
-        <div style={{ display: showWallets ? "flex" : "none", flexDirection: "column", gap: 10 }}>
+        {cardShown && showWallets ? (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <h2 className="pp-h" style={{ margin: 0 }}>輸入信用卡</h2>
+            <button type="button" className="pp-btn pp-btn--ghost" style={{ width: "auto", minHeight: 44, padding: "0 14px", fontSize: 15 }}
+              onClick={() => { setCardOpen(false); setError(""); }} disabled={busy}>換其他方式</button>
+          </div>
+        ) : (
+          <h2 className="pp-h" style={{ margin: 0 }}>{showWallets || !ready ? "選擇付款方式" : "輸入信用卡"}</h2>
+        )}
+        {!ready && !error && <p className="pp-fine" role="status">付款方式載入中…</p>}
+        {/* 錢包區塊一直留在畫面上（Google Pay 按鈕要畫進固定的容器），沒有可用的錢包或已選信用卡時隱藏 */}
+        <div style={{ display: showWallets && !cardShown ? "flex" : "none", flexDirection: "column", gap: 10 }}>
           {apple !== "none" && (
             // 跟街口、LINE Pay 同一款整列樣式（12/28 業主）；左邊的標誌由 Safari 依 Apple 規範自己畫，不是我們畫的
             <button type="button" className="pp-pay-row" onClick={payApple} disabled={busy} aria-label="使用 Apple Pay 付款">
@@ -258,10 +273,9 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel, onSwitch 
           {ready && setup.jkoPay && tp.current?.jkoPay && (
             <AppPayRow color="#E50012" badge="街口" name="街口支付" sub="開啟街口 App 完成付款" disabled={busy} onClick={() => payApp("jkopay")} />
           )}
-          <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--pp-grey)", fontSize: 13, marginTop: 4 }}>
-            <span style={{ flex: 1, height: 1, background: "var(--pp-line)" }} />或使用信用卡<span style={{ flex: 1, height: 1, background: "var(--pp-line)" }} />
-          </div>
+          <AppPayRow color="#16323A" badge="CARD" name="信用卡" sub="Visa・Mastercard・JCB" disabled={busy} onClick={() => { setCardOpen(true); setError(""); }} />
         </div>
+        <div style={cardShown ? { display: "grid", gap: 12 } : collapsed} aria-hidden={!cardShown}>
         <div>
           <label className="pp-label" htmlFor="tp-number">卡號</label>
           <div id="tp-number" style={box} />
@@ -269,6 +283,7 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel, onSwitch 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <div><span className="pp-label">有效期限</span><div id="tp-expiry" style={box} /></div>
           <div><span className="pp-label">安全碼</span><div id="tp-ccv" style={box} /></div>
+        </div>
         </div>
         {hint && <p role="status" className="pp-err" style={{ fontSize: 14 }}>{hint}</p>}
         {error && <p role="alert" className="pp-err" style={{ fontSize: 14 }}>{error}</p>}
@@ -282,7 +297,7 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel, onSwitch 
         )}
         {declined ? (
           <button type="button" className="pp-btn" onClick={onCancel}>重新付款（可改用其他卡片）</button>
-        ) : (
+        ) : cardShown && (
           <button type="button" className="pp-btn" onClick={pay} disabled={!ready || !canPay || busy}>
             {busy ? "付款處理中，請勿關閉頁面…" : !ready ? "載入中…" : <>信用卡付款 <span className="pp-num">{amount}</span> 元</>}
           </button>
