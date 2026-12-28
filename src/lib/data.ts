@@ -8,6 +8,7 @@ import { features } from "./features";
 import { accounts, auditEntries, organizations, siteRecords } from "./mock/tenancy";
 import { can, type Principal } from "./permissions";
 import type { AccountRecord, AuditEntry, Organization, SiteRecord } from "./types";
+import { liveOrgIds, withLiveSites } from "./siteRecordsDb";
 
 export async function getSites(): Promise<Site[]> { return sites; }
 export async function getLanes(): Promise<Lane[]> { return lanes; }
@@ -30,17 +31,20 @@ function siteVisible(user: Principal, s: SiteRecord) {
 }
 
 export async function getOrganizations(user: Principal): Promise<Organization[]> {
-  if (user.isHq) return organizations;
+  // 有資料庫時，沒有任何真實站點的示範組織不顯示
+  const live = await liveOrgIds(siteRecords);
+  const all = live ? organizations.filter((o) => o.type === "hq" || live.has(o.id)) : organizations;
+  if (user.isHq) return all;
   const ids = new Set(user.bindings.map((b) => b.orgId));
-  return organizations.filter((o) => ids.has(o.id));
+  return all.filter((o) => ids.has(o.id));
 }
 
 export async function getSiteRecords(user: Principal): Promise<SiteRecord[]> {
-  return siteRecords.filter((s) => siteVisible(user, s));
+  return (await withLiveSites(siteRecords)).filter((s) => siteVisible(user, s));
 }
 
 export async function getSiteRecord(user: Principal, id: string): Promise<SiteRecord | null> {
-  const s = siteRecords.find((x) => x.id === id);
+  const s = (await withLiveSites(siteRecords)).find((x) => x.id === id);
   return s && siteVisible(user, s) ? s : null;
 }
 
