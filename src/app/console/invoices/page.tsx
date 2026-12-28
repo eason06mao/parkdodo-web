@@ -8,6 +8,7 @@ import { listUnissued } from "@/lib/einvoice/pending";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { VoidButton } from "./VoidButton";
 import { ReconcileButton } from "./ReconcileButton";
+import { ReissueButton } from "./ReissueButton";
 import { pool } from "@/lib/db";
 
 export const metadata: Metadata = { title: "發票待開" };
@@ -21,6 +22,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const rows = live ? await listUnissued(sites.map((s) => s.code), site || undefined) : [];
   const enabled = einvoiceSites();
   const total = rows.reduce((a, r) => a + r.amount, 0);
+  // 只有光貿已啟用的站、狀態是「開立失敗」的才能重新開立（待開的系統會自己送）
+  const canReissue = (r: (typeof rows)[number]) => r.status === "failed" && enabled.has(r.siteCode.toUpperCase());
+  const failed = rows.filter(canReissue);
+  const failedTotal = failed.reduce((a, r) => a + r.amount, 0);
   const runs = live ? (await pool().query("SELECT run_date::text AS day, ran_at, ok, summary FROM reconcile_runs ORDER BY run_date DESC LIMIT 7").catch(() => ({ rows: [] }))).rows : [];
   return (
     <main className="pd-main">
@@ -41,9 +46,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           ))}
         </div>
         <p className="pd-label" style={{ margin: 0 }}>
-          {live ? `共 ${rows.length} 筆、${formatMoney(total)}。站點光貿啟用前，發票留在這裡；啟用並設好金鑰後，系統每分鐘自動補開。自己人測試、已退款的付款可標記「不開立」（要填原因、留稽核紀錄）。`
+          {live ? `共 ${rows.length} 筆、${formatMoney(total)}。站點光貿啟用前，發票留在這裡；啟用並設好金鑰後，系統每分鐘自動補開。自己人測試、已退款的付款可標記「不開立」（要填原因、留稽核紀錄）。「開立失敗」是試過多次仍不成功，排除原因後要按「重新開立」才會再送。`
             : "示範模式（未連線雲端資料庫）"}
         </p>
+        <ReissueButton primary ids={failed.map((r) => r.id)} label={`重新開立失敗的 ${failed.length} 筆`}
+          summary={`${failed.length} 筆、共 ${formatMoney(failedTotal)}（測試款請先標「不開立」）`} />
       </section>
 
       <section className="pd-card" style={{ padding: 0, overflow: "hidden" }}>
@@ -64,7 +71,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                     <strong>{r.status === "failed" ? "開立失敗" : "待開"}</strong>
                     {r.lastError && <div className="pd-label" style={{ marginTop: 2 }}>{r.lastError}</div>}
                   </td>
-                  <td><VoidButton id={r.id} label={`${r.plate} ${formatMoney(r.amount)}`} /></td>
+                  <td>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {canReissue(r) && <ReissueButton ids={[r.id]} label="重新開立" summary={`${r.plate} ${formatMoney(r.amount)}`} />}
+                      <VoidButton id={r.id} label={`${r.plate} ${formatMoney(r.amount)}`} />
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

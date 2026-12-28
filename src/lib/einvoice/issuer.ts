@@ -10,6 +10,8 @@ import { AMEGO_TEST, ManualInvoice, amegoPost, buildF0401, type AmegoCred } from
 import { NOT_ENABLED_MSG, amegoKeys, einvoiceSites } from "./sites";
 
 const MAX_TRIES = 8;
+/** 光貿 invoice_query「查無資料」 */
+const NOT_FOUND = 71;
 
 /** 只用「該站自己的統編」的金鑰；找不到就不開（絕不改用別站的金鑰代開） */
 function credFor(environment: string | null, issuerTaxId: string | null): AmegoCred | null {
@@ -70,6 +72,8 @@ export async function issueInvoices(opts: { orderNo?: string; limit?: number } =
           const q = await amegoPost(cred, "/json/invoice_query", { type: "order", order_id: r.order_no }, fetchImpl);
           const d = q.data as { invoice_number?: string; random_number?: string } | undefined;
           if (q.code === 0 && d?.invoice_number) { await done(d.invoice_number, null, d.random_number ?? null); return; }
+          // 只有光貿明確回「查無資料」才開新的；查詢本身出錯時不能確定有沒有開過，留到下次再查
+          if (q.code !== NOT_FOUND) { await fail(`光貿 ${q.code}：${q.msg}`); return; }
         }
         const payload = buildF0401({ orderNo: r.order_no, amount: Number(r.amount), plate: r.plate_no ?? "",
           choice: (r.invoice_request ?? { kind: "member" }) as InvoiceChoice });

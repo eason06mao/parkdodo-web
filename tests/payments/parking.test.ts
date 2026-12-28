@@ -134,6 +134,7 @@ test("報價 → 建立訂單 → NotifyURL 入帳 → 出口放行", { skip }, 
       const f = new URLSearchParams(String(init.body));
       calls.push({ path: new URL(url).pathname, data: JSON.parse(f.get("data")!), invoice: f.get("invoice")! });
       if (mode === "fail") return new Response(JSON.stringify({ code: 9, msg: "測試錯誤" }));
+      if (mode === "notfound" && url.endsWith("/json/invoice_query")) return new Response(JSON.stringify({ code: 71, msg: "查無資料" }));
       // 查詢回 data.invoice_number；開立（F0401）回最外層 invoice_number
       return new Response(JSON.stringify({ code: 0, msg: "", invoice_number: "TT00000001", random_number: "1234", data: { invoice_number: "TT00000001", random_number: "1234" } }));
     }) as unknown as typeof fetch;
@@ -184,14 +185,45 @@ test("報價 → 建立訂單 → NotifyURL 入帳 → 出口放行", { skip }, 
       assert.equal(calls.at(-1)!.invoice, r.issuer_tax_id, "用南屯自己的統編開立");
       assert.equal((await rec()).status, "issued");
       await p.query("UPDATE invoice_records SET invoice_no = NULL, status = 'pending' WHERE idempotency_key = $1", [`inv-${co.orderNo}`]);
+      const { voidUnissued, listUnissued, requeueFailed } = await import("../../src/lib/einvoice/pending");
+      // 重新開立：失敗的排回待開，重送前先查詢；查詢出錯不開新的；查無資料才開
+      const setFailed = () => p.query("UPDATE invoice_records SET invoice_no = NULL, status = 'failed', retry_count = 8 WHERE id = $1", [r.id]);
+      await p.query("UPDATE payment_orders SET status = 'paid' WHERE order_no = $1", [co.orderNo]);
+      assert.equal(await requeueFailed([r.id], "owner@example.com", ["TXG001"]), 0, "待開的不用重排");
+      await setFailed();
+      assert.equal(await requeueFailed([r.id], "owner@example.com", ["TXG002"]), 0, "看不到的站不能重排");
+      await p.query("UPDATE payment_orders SET refunded_amount = amount WHERE order_no = $1", [co.orderNo]);
+      assert.equal(await requeueFailed([r.id], "owner@example.com", ["TXG001"]), 0, "已退款、發票還沒調整的不重開");
+      await p.query("UPDATE payment_orders SET refunded_amount = 0 WHERE order_no = $1", [co.orderNo]);
+      const n1 = calls.length;
+      assert.equal(await requeueFailed([r.id], "owner@example.com", ["TXG001"]), 1);
+      assert.equal(await requeueFailed([r.id], "owner@example.com", ["TXG001"]), 0, "連按兩次只排一次");
+      assert.equal(calls.length, n1, "排入時不呼叫光貿");
+      assert.equal((await rec()).status, "pending");
+      mode = "fail";
+      await issueInvoices({ orderNo: co.orderNo }, fake);
+      assert.deepEqual(calls.slice(n1).map((x) => x.path), ["/json/invoice_query"], "查詢出錯：不送開立");
+      assert.equal((await rec()).status, "pending");
+      mode = "notfound";
+      await issueInvoices({ orderNo: co.orderNo }, fake);
+      assert.deepEqual(calls.slice(n1 + 1).map((x) => x.path), ["/json/invoice_query", "/json/f0401"], "查無資料才開立");
+      assert.equal((await rec()).status, "issued");
+      await setFailed();
+      await requeueFailed([r.id], "owner@example.com", ["TXG001"]);
+      mode = "ok";
+      const n2 = calls.length;
+      await issueInvoices({ orderNo: co.orderNo }, fake);
+      assert.deepEqual(calls.slice(n2).map((x) => x.path), ["/json/invoice_query"], "光貿已有發票：不重複開立");
+      assert.equal((await rec()).status, "issued");
+      assert.equal((await p.query("SELECT count(*)::int AS n FROM audit_logs WHERE target_id = $1 AND action = 'einvoice.requeue'", [r.id])).rows[0].n, 2);
+      await p.query("UPDATE invoice_records SET invoice_no = NULL, status = 'pending' WHERE id = $1", [r.id]);
       // 自己人測試：標記不開立（寫稽核紀錄）；只限看得到的站
-      const { voidUnissued, listUnissued } = await import("../../src/lib/einvoice/pending");
       assert.ok((await listUnissued(["TXG001"])).some((x) => x.orderNo === co.orderNo));
       assert.equal(await voidUnissued(r.id, "內部測試，已退款", "owner@example.com", ["TXG002"]), "not_found");
       assert.equal(await voidUnissued(r.id, "內部測試，已退款", "owner@example.com", ["TXG001"]), "ok");
       assert.equal((await rec()).status, "voided");
       assert.equal(await voidUnissued(r.id, "再一次", "owner@example.com", ["TXG001"]), "not_pending");
-      const a = (await p.query("SELECT actor_id, action, reason FROM audit_logs WHERE target_id = $1", [r.id])).rows[0];
+      const a = (await p.query("SELECT actor_id, action, reason FROM audit_logs WHERE target_id = $1 AND action = 'einvoice.void'", [r.id])).rows[0];
       assert.deepEqual(a, { actor_id: "owner@example.com", action: "einvoice.void", reason: "內部測試，已退款" });
       assert.ok(!(await listUnissued(["TXG001"])).some((x) => x.orderNo === co.orderNo), "不開立後不再列出");
     } finally {
