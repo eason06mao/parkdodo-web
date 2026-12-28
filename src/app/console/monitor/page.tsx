@@ -103,7 +103,11 @@ function LiveMonitor({ lanes }: { lanes: LiveLane[] }) {
                 <div><dt className="pd-label">辨識時間</dt><dd className="pd-mono" style={{ margin: "6px 0 0" }}>{l.lastAt ? formatTime(l.lastAt) : "—"}</dd></div>
                 <div><dt className="pd-label">工控機最後回報</dt><dd className="pd-mono" style={{ margin: "6px 0 0", fontSize: 13 }}>{l.edgeSeenAt ? formatDateTime(l.edgeSeenAt) : "—"}</dd></div>
               </dl>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <span className="pd-label" title={l.lastDropAt ? `最後一次斷線 ${formatDateTime(l.lastDropAt)}` : undefined}
+                  style={{ color: l.camDropsToday > 0 ? "#F0B35A" : undefined }}>
+                  相機斷線：今天 {l.camDropsToday} 次・近 7 天 {l.camDrops7d} 次{l.lastDropAt && l.camDropsToday > 0 ? `（最後 ${formatTime(l.lastDropAt)}）` : ""}
+                </span>
                 <RemoteOpenButton siteId={l.siteId} laneCode={l.code} laneName={`${l.siteName}・${l.name}`} plate={l.lastPlate ?? undefined} />
               </div>
             </article>

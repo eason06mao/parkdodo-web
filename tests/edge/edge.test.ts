@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import pg from "pg";
+import { quote } from "../../src/lib/billing/fee";
 import {
   authenticate, commandResult, createPairingCode, getConfig, heartbeat, ingestEvents, pairEdge, requestGateCommand, takeCommands,
-  recordImage, type EdgeEvent, type Gateway,
+  recordImage, currentSchedule, type EdgeEvent, type Gateway,
 } from "../../src/lib/edge/service";
 import { getSessionDetail, photoPath } from "../../src/lib/sessionPhotos";
 import { liveLaneCodes, saveSnapshot, watchLane } from "../../src/lib/edge/live";
@@ -22,6 +23,12 @@ const uid = () => `TXG001-${randomUUID()}`;
 // 每個測試用隨機車牌，不受資料庫既有資料影響
 const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const rp = () => `T${L[Math.floor(Math.random() * 24)]}${L[Math.floor(Math.random() * 24)]}-${String(Math.floor(Math.random() * 10000)).padStart(4, "0")}`;
+// 預期金額依資料庫裡這個站目前的費率算（南屯平日、假日不同，測試資料庫的費率也可能不同）
+async function feeFor(c: pg.PoolClient, minutes: number): Promise<number> {
+  const entry = ago(minutes);
+  const sch = await currentSchedule(c, SITE, new Date(entry));   // 跟出口報價一樣，用入場當時生效的費率
+  return quote(sch!.schedule, entry, new Date().toISOString()).amount;
+}
 const ev = (type: EdgeEvent["type"], laneCode: string, minAgo: number, extra: Partial<EdgeEvent> = {}): EdgeEvent =>
   ({ uid: uid(), type, laneCode, occurredAt: ago(minAgo), ...extra });
 
@@ -95,7 +102,7 @@ t("出口報價：10 分鐘內免費；45 分鐘收 60 元；沒有入場紀錄�
 
   await ingestEvents(c, gw, [ev("plate_read", "IN-1", 45, { plate: p_BBB })]);
   const [pay] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p_BBB })]);
-  assert.deepEqual(pay.decision, { action: "pay", amount: 60, reason: "unpaid" });
+  assert.deepEqual(pay.decision, { action: "pay", amount: await feeFor(c, 45), reason: "unpaid" });
 
   const [none] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p_ZZZ })]);
   assert.deepEqual(none.decision, { action: "hold", reason: "no_entry_record" });
@@ -124,7 +131,7 @@ t("付款後超過 15 分鐘才離場：從入場重算，補收差額", async (
   await c.query("INSERT INTO exit_authorizations (session_id, site_id, plate_no, source, valid_from, valid_until) VALUES ($1, $2, $3, 'payment', $4, $5)",
     [inn.sessionId, SITE, p_CCC.replace("-", ""), ago(40), ago(25)]);
   const [late] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p_CCC })]);
-  assert.deepEqual(late.decision, { action: "pay", amount: 60, reason: "overstay" });
+  assert.deepEqual(late.decision, { action: "pay", amount: (await feeFor(c, 130)) - 90, reason: "overstay" });
 });
 
 t("寬限內離場放行，通過後結案並作廢授權", async (c) => {
@@ -216,7 +223,7 @@ t("出口等待付款：付款完成後重新確認就放行（不建立事件�
   const [inn] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 50, { plate })]);
   const { exitDecision } = await import("../../src/lib/edge/service");
   const before = await c.query("SELECT count(*)::int n FROM device_events");
-  assert.deepEqual((await exitDecision(c, gw, { laneCode: "OUT-1", plate })).decision, { action: "pay", amount: 60, reason: "unpaid" });
+  assert.deepEqual((await exitDecision(c, gw, { laneCode: "OUT-1", plate })).decision, { action: "pay", amount: await feeFor(c, 50), reason: "unpaid" });
   await c.query("UPDATE parking_sessions SET status = 'paid', total_charged = 60 WHERE id = $1", [inn.sessionId]);
   await c.query("INSERT INTO exit_authorizations (session_id, site_id, plate_no, source, valid_until) VALUES ($1, $2, $3, 'payment', now() + interval '15 minutes')",
     [inn.sessionId, SITE, plate.replace("-", "")]);
@@ -247,7 +254,7 @@ t("月租：啟用日前、未付款不算月租；同一合約第二台車以�
   const [b] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 45, { plate: p2 })]);
   assert.deepEqual(b.decision, { action: "open", reason: "entry" }, "第二台以臨停進場");
   const [bx] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p2 })]);
-  assert.deepEqual(bx.decision, { action: "pay", amount: 60, reason: "unpaid" }, "第二台出場照臨停收費");
+  assert.deepEqual(bx.decision, { action: "pay", amount: await feeFor(c, 45), reason: "unpaid" }, "第二台出場照臨停收費");
   const [ax] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p1 })]);
   assert.deepEqual(ax.decision, { action: "open", reason: "monthly" });
   const [d] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 5, { plate: p3 })]);
@@ -411,4 +418,29 @@ t("出場照片：場內迴轉、出場很久以前的讀牌都不算；人工�
   assert.equal(await photoPath(["TXG001"], s2.sessionId!, "exit", "full", c), null, "超過 30 分鐘的讀牌不算");
   await c.query("UPDATE parking_sessions SET exit_at = $2 WHERE id = $1", [s2.sessionId, ago(50)]);
   assert.equal(await photoPath(["TXG001"], s2.sessionId!, "exit", "full", c), `local:${read.uid}.full`);
+});
+
+t("車牌相機斷線：工控機回報斷線／恢復事件；斷線超過 1 分鐘寄信一次，恢復再寄（12/28）", async (c) => {
+  const { checkCameraOffline } = await import("../../src/lib/alerts/cameraOffline");
+  const { gw } = await paired(c);
+  await c.query("UPDATE lanes SET camera_alerted_at = NULL");
+  await c.query("UPDATE edge_gateways SET last_seen_at = now() WHERE id = $1", [gw.id]);
+  const mails: string[] = [];
+  const send = async (m: { subject: string }) => { mails.push(m.subject); return true; };
+  // 斷線 30 秒：還不寄
+  await ingestEvents(c, gw, [{ ...ev("device_fault", "IN-1", 0), occurredAt: new Date(Date.now() - 30_000).toISOString() }]);
+  await checkCameraOffline(c as never, send);
+  assert.equal(mails.length, 0);
+  // 斷線 2 分鐘：寄一次，再檢查不重寄
+  await ingestEvents(c, gw, [{ ...ev("device_fault", "IN-1", 0), occurredAt: new Date(Date.now() - 120_000).toISOString() }]);
+  const later = new Date(Date.now() + 60_000);
+  await checkCameraOffline(c as never, send, later);
+  await checkCameraOffline(c as never, send, later);
+  assert.equal(mails.filter((m) => m.includes("相機斷線")).length, 1, mails.join("\n"));
+  // 恢復 → 寄已恢復
+  await ingestEvents(c, gw, [{ ...ev("device_recovered", "IN-1", 0), occurredAt: new Date(Date.now() + 90_000).toISOString() }]);
+  await checkCameraOffline(c as never, send, new Date(Date.now() + 120_000));
+  assert.ok(mails.some((m) => m.includes("相機已恢復")), mails.join("\n"));
+  const { listLiveLanes } = await import("../../src/lib/lanesDb");
+  void listLiveLanes;
 });

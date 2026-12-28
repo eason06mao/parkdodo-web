@@ -20,6 +20,9 @@ export interface LiveLane {
   lastPlate: string | null;
   lastAt: string | null;
   confidence: number | null;
+  camDropsToday: number;   // 車牌相機今天（台北時間）斷線次數
+  camDrops7d: number;
+  lastDropAt: string | null;
 }
 
 export function laneName(code: string, direction: string): string {
@@ -35,7 +38,12 @@ export async function listLiveLanes(siteCodes: string[]): Promise<LiveLane[]> {
     `SELECT l.id, l.code, l.direction, s.code AS site_code, s.name AS site_name,
             g.id AS gw_id, g.last_seen_at,
             (g.last_seen_at IS NOT NULL AND g.status <> 'retired' AND g.last_seen_at > now() - make_interval(secs => $2)) AS online,
-            e.plate, e.confidence, e.occurred_at
+            e.plate, e.confidence, e.occurred_at,
+            (SELECT count(*)::int FROM device_events d WHERE d.lane_id = l.id AND d.event_type = 'device_fault'
+               AND d.occurred_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Taipei') AT TIME ZONE 'Asia/Taipei') AS drops_today,
+            (SELECT count(*)::int FROM device_events d WHERE d.lane_id = l.id AND d.event_type = 'device_fault'
+               AND d.occurred_at > now() - interval '7 days') AS drops_7d,
+            (SELECT max(occurred_at) FROM device_events d WHERE d.lane_id = l.id AND d.event_type = 'device_fault') AS last_drop_at
        FROM lanes l
        JOIN sites s ON s.id = l.site_id
        LEFT JOIN edge_gateways g ON g.id = l.edge_gateway_id AND g.status <> 'retired'
@@ -59,6 +67,9 @@ export async function listLiveLanes(siteCodes: string[]): Promise<LiveLane[]> {
     edgeSeenAt: r.last_seen_at ? new Date(r.last_seen_at).toISOString() : null,
     lastPlate: r.plate ? displayPlate(r.plate) : null,
     lastAt: r.occurred_at ? new Date(r.occurred_at).toISOString() : null,
+    camDropsToday: r.drops_today ?? 0,
+    camDrops7d: r.drops_7d ?? 0,
+    lastDropAt: r.last_drop_at ? new Date(r.last_drop_at).toISOString() : null,
     confidence: r.confidence == null ? null : Math.round(Number(r.confidence) > 1 ? Number(r.confidence) : Number(r.confidence) * 100),
   }));
 }

@@ -48,10 +48,21 @@ public sealed class LaneController : IDisposable
         CameraDeviceId = cameraDeviceId; _relay = relayIndex; _passIo = passIoIndex;
         camera.PlateRead += r => Safe(() => OnPlate(r));
         camera.IoChanged += (i, v) => Safe(() => OnIo(i, v));
-        camera.OnlineChanged += on => Log.Info($"車道 {Code} 相機{(on ? "已連線" : "離線")}");
+        camera.OnlineChanged += on => Safe(() => OnCameraOnline(on));
     }
 
     public void Start() => _camera.Start();
+
+    // 相機斷線／恢復：記日誌並回報雲端（後台顯示斷線次數、斷線超過 1 分鐘寄信）。第一次連上不回報。
+    private bool _cameraSeen;
+    private void OnCameraOnline(bool on)
+    {
+        Log.Info($"車道 {Code} 相機{(on ? "已連線" : "離線")}");
+        if (on && !_cameraSeen) { _cameraSeen = true; return; }
+        _cameraSeen = true;
+        _ctx.Outbox.Add(NewEvent(on ? "device_recovered" : "device_fault", DateTimeOffset.Now, null,
+            payload: new() { ["device"] = "camera" }));
+    }
 
     // ------------------------------------------------------------------ 車牌
 
