@@ -229,3 +229,5 @@ a:hover { color: var(--pd-accent-hover); }
 }
 .pd-apple-pay--set-up { -apple-pay-button-type: set-up; }
 .pd-apple-pay:disabled { opacity: .5; }
+/* 付款方式列表裡的小標誌（同街口、LINE Pay 的方塊位置） */
+.pd-apple-pay-mark { width: 64px; height: 44px; border-radius: 12px; flex: none; pointer-events: none; }

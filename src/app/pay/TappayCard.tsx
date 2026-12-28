@@ -241,8 +241,15 @@ export function TappayCard({ setup, orderNo, amount, notice, onCancel, onSwitch 
         {/* 錢包區塊一直留在畫面上（Google Pay 按鈕要畫進固定的容器），沒有可用的錢包時隱藏 */}
         <div style={{ display: showWallets ? "flex" : "none", flexDirection: "column", gap: 10 }}>
           {apple !== "none" && (
-            <button type="button" aria-label="使用 Apple Pay 付款" onClick={payApple} disabled={busy}
-              className={`pd-apple-pay pd-apple-pay--${apple}`} />
+            // 跟街口、LINE Pay 同一款整列樣式（12/28 業主）；左邊的標誌由 Safari 依 Apple 規範自己畫，不是我們畫的
+            <button type="button" className="pp-pay-row" onClick={payApple} disabled={busy} aria-label="使用 Apple Pay 付款">
+              <span aria-hidden className={`pd-apple-pay pd-apple-pay-mark pd-apple-pay--${apple}`} />
+              <span style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+                <b style={{ fontSize: 17 }}>Apple Pay</b>
+                <span style={{ fontSize: 13, color: "var(--pp-grey)" }}>{apple === "set-up" ? "先在錢包加入卡片，再完成付款" : "用 Face ID 或 Touch ID 快速付款"}</span>
+              </span>
+              <span aria-hidden style={{ fontSize: 24, color: "#9AABB3" }}>›</span>
+            </button>
           )}
           <div ref={googleEl} style={{ display: google ? "block" : "none", minHeight: 48, pointerEvents: busy ? "none" : undefined }} aria-label="使用 Google Pay 付款" />
           {ready && setup.linePay && tp.current?.linePay && (
