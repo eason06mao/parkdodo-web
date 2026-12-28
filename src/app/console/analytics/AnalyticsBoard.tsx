@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { LiveAnalytics } from "@/lib/analyticsDb";
 import { Chip } from "@/components/Chip";
-import { getAnalytics } from "@/lib/data";
+import { buildAnalytics as getAnalytics } from "@/lib/mock/data";
 import { formatMinutes, formatMoney, signedPct } from "@/lib/format";
 import type { Period } from "@/lib/types";
 
