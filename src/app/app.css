@@ -91,6 +91,8 @@
 .pp-pay-row:active { border-color: var(--pp-teal, #0F766E); background: var(--pp-teal-tint, #E6F2F0); }
 .pp-pay-row:disabled { opacity: .55; cursor: default; }
 .pp-pay-badge { width: 44px; height: 44px; border-radius: 12px; color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 800 13px "Noto Sans TC", sans-serif; letter-spacing: .5px; flex: none; }
+/* Apple Pay：Safari 內建標誌圖，放進跟街口一樣的 44×44 方塊（Apple Pay 按鈕外觀最小寬 100px，比例會跑掉） */
+.pp-pay-badge--apple { background-color: #000; background-image: -webkit-named-image(apple-pay-logo-white); background-position: center; background-size: 34px auto; background-repeat: no-repeat; }
 
 /* ===== 繳費頁品牌版（12/24）：深色品牌色塊＋浮起白卡 ===== */
 .pp-head { position: relative; flex-wrap: wrap; background:
