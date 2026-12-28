@@ -4,11 +4,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import pg from "pg";
-import { isHoliday } from "../../src/lib/billing/fee";
-import { TW_HOLIDAYS } from "../../src/lib/billing/holidays";
+import { quote } from "../../src/lib/billing/fee";
 import {
   authenticate, commandResult, createPairingCode, getConfig, heartbeat, ingestEvents, pairEdge, requestGateCommand, takeCommands,
-  recordImage, type EdgeEvent, type Gateway,
+  recordImage, currentSchedule, type EdgeEvent, type Gateway,
 } from "../../src/lib/edge/service";
 import { getSessionDetail, photoPath } from "../../src/lib/sessionPhotos";
 import { liveLaneCodes, saveSnapshot, watchLane } from "../../src/lib/edge/live";
@@ -24,8 +23,11 @@ const uid = () => `TXG001-${randomUUID()}`;
 // 每個測試用隨機車牌，不受資料庫既有資料影響
 const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const rp = () => `T${L[Math.floor(Math.random() * 24)]}${L[Math.floor(Math.random() * 24)]}-${String(Math.floor(Math.random() * 10000)).padStart(4, "0")}`;
-// 南屯費率平日、假日不同（每 30 分鐘 25／30 元）：依今天（台北）算預期金額
-const TODAY_UNIT = isHoliday(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date()), { dates: TW_HOLIDAYS }) ? 30 : 25;
+// 預期金額依資料庫裡這個站目前的費率算（南屯平日、假日不同，測試資料庫的費率也可能不同）
+async function feeFor(c: pg.PoolClient, minutes: number): Promise<number> {
+  const sch = await currentSchedule(c, SITE);
+  return quote(sch!.schedule, ago(minutes), new Date().toISOString()).amount;
+}
 const ev = (type: EdgeEvent["type"], laneCode: string, minAgo: number, extra: Partial<EdgeEvent> = {}): EdgeEvent =>
   ({ uid: uid(), type, laneCode, occurredAt: ago(minAgo), ...extra });
 
@@ -99,7 +101,7 @@ t("出口報價：10 分鐘內免費；45 分鐘收 60 元；沒有入場紀錄�
 
   await ingestEvents(c, gw, [ev("plate_read", "IN-1", 45, { plate: p_BBB })]);
   const [pay] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p_BBB })]);
-  assert.deepEqual(pay.decision, { action: "pay", amount: 2 * TODAY_UNIT, reason: "unpaid" });
+  assert.deepEqual(pay.decision, { action: "pay", amount: await feeFor(c, 45), reason: "unpaid" });
 
   const [none] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p_ZZZ })]);
   assert.deepEqual(none.decision, { action: "hold", reason: "no_entry_record" });
@@ -128,7 +130,7 @@ t("付款後超過 15 分鐘才離場：從入場重算，補收差額", async (
   await c.query("INSERT INTO exit_authorizations (session_id, site_id, plate_no, source, valid_from, valid_until) VALUES ($1, $2, $3, 'payment', $4, $5)",
     [inn.sessionId, SITE, p_CCC.replace("-", ""), ago(40), ago(25)]);
   const [late] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p_CCC })]);
-  assert.deepEqual(late.decision, { action: "pay", amount: 5 * TODAY_UNIT - 90, reason: "overstay" });
+  assert.deepEqual(late.decision, { action: "pay", amount: (await feeFor(c, 130)) - 90, reason: "overstay" });
 });
 
 t("寬限內離場放行，通過後結案並作廢授權", async (c) => {
@@ -220,7 +222,7 @@ t("出口等待付款：付款完成後重新確認就放行（不建立事件�
   const [inn] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 50, { plate })]);
   const { exitDecision } = await import("../../src/lib/edge/service");
   const before = await c.query("SELECT count(*)::int n FROM device_events");
-  assert.deepEqual((await exitDecision(c, gw, { laneCode: "OUT-1", plate })).decision, { action: "pay", amount: 2 * TODAY_UNIT, reason: "unpaid" });
+  assert.deepEqual((await exitDecision(c, gw, { laneCode: "OUT-1", plate })).decision, { action: "pay", amount: await feeFor(c, 50), reason: "unpaid" });
   await c.query("UPDATE parking_sessions SET status = 'paid', total_charged = 60 WHERE id = $1", [inn.sessionId]);
   await c.query("INSERT INTO exit_authorizations (session_id, site_id, plate_no, source, valid_until) VALUES ($1, $2, $3, 'payment', now() + interval '15 minutes')",
     [inn.sessionId, SITE, plate.replace("-", "")]);
@@ -251,7 +253,7 @@ t("月租：啟用日前、未付款不算月租；同一合約第二台車以�
   const [b] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 45, { plate: p2 })]);
   assert.deepEqual(b.decision, { action: "open", reason: "entry" }, "第二台以臨停進場");
   const [bx] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p2 })]);
-  assert.deepEqual(bx.decision, { action: "pay", amount: 2 * TODAY_UNIT, reason: "unpaid" }, "第二台出場照臨停收費");
+  assert.deepEqual(bx.decision, { action: "pay", amount: await feeFor(c, 45), reason: "unpaid" }, "第二台出場照臨停收費");
   const [ax] = await ingestEvents(c, gw, [ev("plate_read", "OUT-1", 0, { plate: p1 })]);
   assert.deepEqual(ax.decision, { action: "open", reason: "monthly" });
   const [d] = await ingestEvents(c, gw, [ev("plate_read", "IN-1", 5, { plate: p3 })]);
