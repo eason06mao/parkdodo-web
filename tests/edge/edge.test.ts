@@ -25,8 +25,9 @@ const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const rp = () => `T${L[Math.floor(Math.random() * 24)]}${L[Math.floor(Math.random() * 24)]}-${String(Math.floor(Math.random() * 10000)).padStart(4, "0")}`;
 // 預期金額依資料庫裡這個站目前的費率算（南屯平日、假日不同，測試資料庫的費率也可能不同）
 async function feeFor(c: pg.PoolClient, minutes: number): Promise<number> {
-  const sch = await currentSchedule(c, SITE);
-  return quote(sch!.schedule, ago(minutes), new Date().toISOString()).amount;
+  const entry = ago(minutes);
+  const sch = await currentSchedule(c, SITE, new Date(entry));   // 跟出口報價一樣，用入場當時生效的費率
+  return quote(sch!.schedule, entry, new Date().toISOString()).amount;
 }
 const ev = (type: EdgeEvent["type"], laneCode: string, minAgo: number, extra: Partial<EdgeEvent> = {}): EdgeEvent =>
   ({ uid: uid(), type, laneCode, occurredAt: ago(minAgo), ...extra });
