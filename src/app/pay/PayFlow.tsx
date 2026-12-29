@@ -176,8 +176,8 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
     if (!quote) return;
     const c = choice();
     const problem = validateInvoice(c, { paperEnabled: false });
-    if (problem) { setError(problem); return; }
-    if (c.kind === "mobile" && barcodeState === "not_found") { setError("查無此手機條碼，請確認輸入是否正確。"); return; }
+    if (problem) { setError(problem); if (c.kind === "mobile") focusBarcode(); return; }
+    if (c.kind === "mobile" && barcodeState === "not_found") { setError("查無此手機條碼，請確認輸入是否正確。"); focusBarcode(); return; }
     if (quote.expiresAt.getTime() < Date.now()) { await fetchQuote(quote.plate); setError("金額已重新計算，請確認後再付款。"); return; }
     setError(""); setStuckOrder(""); setInfo(""); setBusy(true);
     try { if (remember) localStorage.setItem(PREF_KEY, JSON.stringify(c)); else localStorage.removeItem(PREF_KEY); } catch { /* 略過 */ }
@@ -188,7 +188,9 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
       if (body?.error === "quote_expired") { await fetchQuote(quote.plate); setError("金額已重新計算，請確認後再付款。"); return; }
       if (body?.error === "already_paid") { await fetchQuote(quote.plate); return; }
       if (body?.error === "payment_in_progress" && typeof body.orderNo === "string") { setStuckOrder(body.orderNo); return; }
-      setError(body?.message ?? "目前無法付款，請稍後再試。"); return;
+      setError(body?.message ?? "目前無法付款，請稍後再試。");
+      if (body?.error === "invalid_invoice" && c.kind === "mobile") { setBarcodeState("not_found"); focusBarcode(); }
+      return;
     }
     setOrderNo(body.orderNo);
     if (body.mock) { setBusy(false); setStep("redirect"); return; }
@@ -335,7 +337,9 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
             </div>
             {tab === "mobile" && (
               <div><label className="pp-label" htmlFor="barcode">手機條碼載具</label>
-                <input id="barcode" className="pp-input pp-num" placeholder="/ABC+123" autoCapitalize="characters" autoComplete="off" maxLength={8}
+                <input id="barcode" className="pp-input pp-num" placeholder="/ABC+123"
+                  style={barcodeBad(barcode, barcodeState) ? { borderColor: "var(--pp-red)", background: "#FEF3F2" } : undefined}
+                  aria-invalid={barcodeBad(barcode, barcodeState)} autoCapitalize="characters" autoComplete="off" maxLength={8}
                   value={barcode} aria-describedby="barcode-hint"
                   onChange={(e) => { setBarcode(toHalfWidth(e.target.value).toUpperCase().replace(/\s/g, "")); setError(""); }} />
                 <BarcodeHint id="barcode-hint" value={barcode} state={barcodeState} /></div>
@@ -434,4 +438,20 @@ function BarcodeHint({ id, value, state }: { id: string; value: string; state: "
   if (state === "ok") return <p id={id} role="status" style={{ ...note, color: "var(--pp-teal, #0F766E)" }}>✓ 手機條碼正確</p>;
   if (state === "not_found") return <p id={id} role="alert" style={bad}>查無此手機條碼，請確認輸入是否正確。</p>;
   return <p id={id} style={note}>格式正確</p>;
+}
+
+/** 手機條碼明顯有錯（輸入框變紅） */
+function barcodeBad(v: string, state: string) {
+  if (!v) return false;
+  if (!v.startsWith("/")) return true;
+  if (v.length === 8 && !isMobileBarcode(v)) return true;
+  return state === "not_found";
+}
+
+/** 付款按不下去時，把畫面捲到手機條碼欄位並游標放進去，車主一眼看到哪裡要改 */
+function focusBarcode() {
+  const el = document.getElementById("barcode");
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  (el as HTMLInputElement).focus({ preventScroll: true });
 }
