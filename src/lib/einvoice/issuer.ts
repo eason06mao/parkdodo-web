@@ -7,6 +7,7 @@
 import { pool, tx } from "../db";
 import type { InvoiceChoice } from "../invoice";
 import { AMEGO_TEST, ManualInvoice, amegoPost, buildF0401, type AmegoCred } from "./amego";
+import { NO_RETRY_CODES } from "./hints";
 import { NOT_ENABLED_MSG, amegoKeys, einvoiceSites } from "./sites";
 
 const MAX_TRIES = 8;
@@ -81,7 +82,7 @@ export async function issueInvoices(opts: { orderNo?: string; limit?: number } =
         if (res.code === 0 && typeof res.invoice_number === "string") {
           await done(res.invoice_number, Number(res.invoice_time) || null, (res.random_number as string) ?? null);
         } else {
-          await fail(`光貿 ${res.code}：${res.msg}`);
+          await fail(`光貿 ${res.code}：${res.msg}`, NO_RETRY_CODES.has(res.code));
         }
       } catch (e) {
         if (e instanceof ManualInvoice) await fail(e.message, true);

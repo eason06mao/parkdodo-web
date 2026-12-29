@@ -78,6 +78,7 @@ export async function reconcileOnce(cfg: TappayConfig, opts: { now?: number; day
   const unissuedInvoices = Number((await pool().query(
     `SELECT count(*) FROM invoice_records ir JOIN payment_orders o ON o.id = ir.payment_order_id
       WHERE ir.status IN ('pending','failed') AND o.paid_at < now() - interval '1 day'`)).rows[0].count);
+  if (unissuedInvoices > 0) issues.push(`付款超過一天仍未開發票：${unissuedInvoices} 張，請到後台「發票待開」處理`);
   const failedAdjust = (await pool().query(
     `SELECT ir.invoice_no, ir.adjust_error FROM invoice_records ir WHERE ir.adjust_error IS NOT NULL LIMIT 20`)).rows;
   for (const f of failedAdjust) issues.push(`發票 ${f.invoice_no ?? "（未開）"} 退款處理失敗：${f.adjust_error}`);

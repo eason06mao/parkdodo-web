@@ -26,6 +26,7 @@ const plate3 = `M${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`
 const plate4 = `ES${Math.floor(Math.random() * 1e4).toString().padStart(4, "0")}`;
 const plate5 = `R${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
 const plate6 = `Q${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
+const plate7 = `W${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
 
 async function db() { return (await import("../../src/lib/db")).pool(); }
 async function newSession(p: string, minutesAgo: number, type = "transient") {
@@ -50,7 +51,7 @@ async function notify(orderNo: string, amount: number, tradeNo: string) {
 after(async () => {
   if (!url) return;
   const p = await db();
-  for (const pl of [plate, plate2, plate3, plate4, plate5, plate6]) {
+  for (const pl of [plate, plate2, plate3, plate4, plate5, plate6, plate7]) {
     const s = (await p.query("SELECT id FROM parking_sessions WHERE plate_no = $1", [pl])).rows.map((r) => r.id);
     if (!s.length) continue;
     await p.query("DELETE FROM invoice_records WHERE payment_order_id IN (SELECT id FROM payment_orders WHERE session_id = ANY($1))", [s]);
@@ -430,4 +431,83 @@ test("TapPay 對帳：偵測退款 → 同期全額作廢、部分退款開折�
   const audits = Number((await p.query("SELECT count(*) FROM audit_logs WHERE actor_id = 'tappay-reconcile' AND reason LIKE ANY($1)", [[`%${a.orderNo}%`, `%${b.orderNo}%`]])).rows[0].count);
   assert.ok(audits >= 2, "退款與發票處理都有稽核紀錄");
   await p.query("UPDATE invoice_records SET invoice_no = NULL WHERE idempotency_key = ANY($1)", [[`inv-${a.orderNo}`, `inv-${b.orderNo}`]]);
+});
+
+test("載具不存在 → 不重試、寄信一次；後台修改載具後重新開立（12/29）", { skip }, async () => {
+  const pay = await import("../../src/lib/payments/parking");
+  const { issueInvoices } = await import("../../src/lib/einvoice/issuer");
+  const { changeCarrier, listUnissued, parseCarrierChange } = await import("../../src/lib/einvoice/pending");
+  const { checkInvoiceFailures } = await import("../../src/lib/alerts/invoiceFailed");
+  const p = await db();
+  await newSession(plate7, 135);
+  const q = await pay.quoteByPlate("TXG001", plate7);
+  if (q.kind !== "pay") throw new Error("應該要付款");
+  const co = await pay.checkout({ quoteId: q.quoteId, invoice: { kind: "mobile", barcode: "/ABC+123" }, memberId: null, origin: "https://pd.example" });
+  assert.equal((await notify(co.orderNo, q.amount, `T-${plate7}`)).status, 200);
+  const acc = (await p.query(
+    `INSERT INTO payment_provider_accounts (owner_org_id, provider, environment, merchant_no, credentials_ref, status)
+     SELECT org_id, 'tappay', 'production', 'PROD-EINV', 'test', 'active' FROM payment_orders WHERE order_no = $1
+     ON CONFLICT (provider, environment, merchant_no) DO UPDATE SET status = 'active' RETURNING id`, [co.orderNo])).rows[0].id;
+  await p.query("UPDATE payment_orders SET provider_account_id = $2 WHERE order_no = $1", [co.orderNo, acc]);
+  await p.query("UPDATE invoice_records SET failure_alerted_at = now() WHERE status = 'failed'");   // 其他測試留下的不干擾
+  const rec = async () => (await p.query("SELECT * FROM invoice_records WHERE idempotency_key = $1", [`inv-${co.orderNo}`])).rows[0];
+  const saved = { sites: process.env.EINVOICE_SITES, keys: process.env.AMEGO_KEYS };
+  const calls: { path: string; data: Record<string, unknown> }[] = [];
+  let bad = true;
+  const fake = (async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    calls.push({ path, data: JSON.parse(new URLSearchParams(String(init.body)).get("data")!) });
+    if (path === "/json/invoice_query") return new Response(JSON.stringify({ code: 71, msg: "查無資料" }));
+    return new Response(JSON.stringify(bad ? { code: 3040132, msg: "載具號碼不存在" } : { code: 0, msg: "", invoice_number: "CC00000001", random_number: "1234" }));
+  }) as unknown as typeof fetch;
+  const mails: { subject: string; text: string }[] = [];
+  const send = async (m: { subject: string; text: string }) => { mails.push(m); return true; };
+  try {
+    process.env.EINVOICE_SITES = "TXG001";
+    process.env.AMEGO_KEYS = JSON.stringify({ "61079159": "NANTUN-KEY" });
+    await issueInvoices({ orderNo: co.orderNo }, fake);
+    let r = await rec();
+    assert.equal(r.status, "failed", "載具不存在：一次就列為失敗");
+    assert.equal(r.retry_count, 1);
+
+    assert.equal((await checkInvoiceFailures(p, async () => false)).alerted, 0);
+    assert.equal((await rec()).failure_alerted_at, null, "沒寄成功：下次再寄");
+    assert.equal((await checkInvoiceFailures(p, send)).alerted, 1);
+    assert.equal((await checkInvoiceFailures(p, send)).alerted, 0, "同一次失敗只寄一封");
+    assert.equal(mails.length, 1);
+    assert.match(mails[0].text, new RegExp(plate7)); assert.match(mails[0].text, /手機條碼不存在/);
+
+    const row = (await listUnissued(["TXG001"])).find((x) => x.orderNo === co.orderNo)!;
+    assert.equal(row.carrier, "存入手機條碼 /ABC+123"); assert.equal(row.company, false);
+
+    assert.ok("error" in parseCarrierChange("mobile", "ABC123"), "格式錯誤");
+    assert.ok("error" in parseCarrierChange("company", "10000004"), "不能改成統編");
+    const ok = parseCarrierChange("mobile", "/xyz-789"); if ("error" in ok) throw new Error(ok.error);
+    assert.deepEqual(ok.choice, { kind: "mobile", barcode: "/XYZ-789" });
+
+    assert.equal(await changeCarrier(r.id, { kind: "none" }, "聯絡不到車主", "owner@example.com", ["TXG002"]), "not_found");
+    await p.query("UPDATE payment_orders SET refunded_amount = amount WHERE order_no = $1", [co.orderNo]);
+    assert.equal(await changeCarrier(r.id, { kind: "none" }, "聯絡不到車主", "owner@example.com", ["TXG001"]), "refunded");
+    await p.query("UPDATE payment_orders SET refunded_amount = 0 WHERE order_no = $1", [co.orderNo]);
+    await p.query("UPDATE invoice_records SET invoice_type = 'b2b', buyer_tax_id = '10000004' WHERE id = $1", [r.id]);
+    assert.equal(await changeCarrier(r.id, { kind: "none" }, "聯絡不到車主", "owner@example.com", ["TXG001"]), "company");
+    await p.query("UPDATE invoice_records SET invoice_type = 'b2c', buyer_tax_id = NULL WHERE id = $1", [r.id]);
+
+    assert.equal(await changeCarrier(r.id, { kind: "none" }, "聯絡不到車主", "owner@example.com", ["TXG001"]), "ok");
+    r = await rec();
+    assert.equal(r.status, "pending"); assert.equal(r.delivery, "paper_print"); assert.equal(r.failure_alerted_at, null);
+    assert.equal(await changeCarrier(r.id, { kind: "none" }, "再一次", "owner@example.com", ["TXG001"]), "not_failed");
+    bad = false; calls.length = 0;
+    await issueInvoices({ orderNo: co.orderNo }, fake);
+    assert.deepEqual(calls.map((x) => x.path), ["/json/invoice_query", "/json/f0401"], "先查詢再開立");
+    assert.equal(calls[1].data.CarrierType, ""); assert.equal(calls[1].data.CarrierId1, ""); assert.equal(calls[1].data.NPOBAN, "");
+    assert.equal((await rec()).status, "issued");
+    const a = (await p.query("SELECT reason, before_value, after_value FROM audit_logs WHERE target_id = $1 AND action = 'einvoice.carrier_change'", [r.id])).rows;
+    assert.equal(a.length, 1); assert.equal(a[0].reason, "聯絡不到車主");
+    assert.ok(!JSON.stringify(a[0]).includes("/ABC+123"), "稽核不存完整條碼");
+    await p.query("UPDATE invoice_records SET invoice_no = NULL WHERE id = $1", [r.id]);
+  } finally {
+    if (saved.sites === undefined) delete process.env.EINVOICE_SITES; else process.env.EINVOICE_SITES = saved.sites;
+    if (saved.keys === undefined) delete process.env.AMEGO_KEYS; else process.env.AMEGO_KEYS = saved.keys;
+  }
 });
