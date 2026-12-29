@@ -40,3 +40,7 @@ test("只寄 Email（繳費頁改版）需要正確 Email", () => {
   assert.equal(validateInvoice({ kind: "email", email: "a@b.co" }, { paperEnabled: false }), null);
   assert.match(validateInvoice({ kind: "email", email: "abc" }, { paperEnabled: false }) ?? "", /Email/);
 });
+
+test("無載具只限後台：繳費頁送來會被擋", () => {
+  assert.ok(validateInvoice({ kind: "none" }, { paperEnabled: true }));
+});

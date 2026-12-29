@@ -5,10 +5,12 @@ import { getSiteRecords } from "@/lib/data";
 import { dbConfigured } from "@/lib/db";
 import { einvoiceSites } from "@/lib/einvoice/sites";
 import { listUnissued } from "@/lib/einvoice/pending";
+import { invoiceErrorHint } from "@/lib/einvoice/hints";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { VoidButton } from "./VoidButton";
 import { ReconcileButton } from "./ReconcileButton";
 import { ReissueButton } from "./ReissueButton";
+import { CarrierButton } from "./CarrierButton";
 import { pool } from "@/lib/db";
 
 export const metadata: Metadata = { title: "發票待開" };
@@ -67,13 +69,15 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   <td className="pd-num">{formatMoney(r.amount)}</td>
                   <td>{r.method ?? "—"}</td>
                   <td className="pd-mono" style={{ fontSize: 12 }}>{r.orderNo}</td>
-                  <td style={{ maxWidth: 280 }}>
+                  <td style={{ minWidth: 220, maxWidth: 280, whiteSpace: "normal" }}>
                     <strong>{r.status === "failed" ? "開立失敗" : "待開"}</strong>
+                    {invoiceErrorHint(r.lastError) && <div style={{ marginTop: 2, fontSize: 13 }}>{invoiceErrorHint(r.lastError)}</div>}
                     {r.lastError && <div className="pd-label" style={{ marginTop: 2 }}>{r.lastError}</div>}
                   </td>
-                  <td>
+                  <td style={{ whiteSpace: "normal" }}>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {canReissue(r) && <ReissueButton ids={[r.id]} label="重新開立" summary={`${r.plate} ${formatMoney(r.amount)}`} />}
+                      {canReissue(r) && !r.company && <CarrierButton id={r.id} label={`${r.plate} ${formatMoney(r.amount)}`} current={r.carrier} />}
                       <VoidButton id={r.id} label={`${r.plate} ${formatMoney(r.amount)}`} />
                     </div>
                   </td>

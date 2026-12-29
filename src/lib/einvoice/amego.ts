@@ -33,6 +33,7 @@ export class ManualInvoice extends Error {}
  * 組 F0401（開立發票，自動配號）資料。金額一律含稅整數。
  * - 一般（B2C）：買方 0000000000、稅額 0
  * - 打統編（B2B）：稅額 = 總額 − round(總額 / 1.05)，銷售額 = 總額 − 稅額
+ * - 無載具：載具、捐贈都留空（光貿範例「B2C 開立發票＋列印」），證明聯到光貿後台列印
  * - 手機條碼：3J0002；Email：光貿會員載具 amego（載具碼＝Email），並寄通知信；捐贈：NPOBAN
  */
 export function buildF0401(a: { orderNo: string; amount: number; plate: string; choice: InvoiceChoice }) {
