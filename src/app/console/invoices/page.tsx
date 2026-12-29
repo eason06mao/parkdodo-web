@@ -29,6 +29,14 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const failed = rows.filter(canReissue);
   const failedTotal = failed.reduce((a, r) => a + r.amount, 0);
   const runs = live ? (await pool().query("SELECT run_date::text AS day, ran_at, ok, summary FROM reconcile_runs ORDER BY run_date DESC LIMIT 7").catch(() => ({ rows: [] }))).rows : [];
+  // 12/30 業主：每天實際收了幾筆（台北時間當天付款成功的 TapPay 正式訂單，含之後退款的）
+  const daily = new Map<string, { n: number; sum: number }>(live ? (await pool().query(
+    `SELECT (o.paid_at AT TIME ZONE 'Asia/Taipei')::date::text AS day, count(*)::int AS n, COALESCE(sum(o.amount), 0)::int AS sum
+       FROM payment_orders o JOIN payment_provider_accounts a ON a.id = o.provider_account_id
+      WHERE a.provider = 'tappay' AND a.environment = 'production' AND o.paid_at IS NOT NULL
+        AND o.status IN ('paid', 'refunded', 'partially_refunded', 'refunding')
+        AND o.paid_at >= now() - interval '10 days'
+      GROUP BY 1`).catch(() => ({ rows: [] }))).rows.map((r: { day: string; n: number; sum: number }) => [r.day, { n: r.n, sum: r.sum }] as const) : []);
   return (
     <main className="pd-main">
       <header className="pd-page-head">
@@ -91,14 +99,14 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <h2 className="pd-section-title" style={{ margin: 0 }}>TapPay 每日對帳</h2>
         <p className="pd-label" style={{ margin: 0 }}>
           每天下午 1:30 後自動比對最近 3 天的 TapPay 交易、系統訂單與發票，結果寄到 service@parkdodo.tw。
-          在 TapPay 後台退款後，系統會自動處理發票：同一期全額退款 → 作廢；部分退款或跨期 → 開折讓單；還沒開的發票 → 改金額或不開立。
+          「當天付款」是那天付款成功的筆數與金額；「近 3 天比對」是對帳時往回看 72 小時，TapPay 交易（含失敗後重付）裡有幾筆與系統一致。在 TapPay 後台退款後，系統會自動處理發票：同一期全額退款 → 作廢；部分退款或跨期 → 開折讓單；還沒開的發票 → 改金額或不開立。
         </p>
         {live && <ReconcileButton />}
         <div className="pd-table-wrap">
           <table className="pd-table">
-            <thead><tr><th>日期</th><th>結果</th><th className="pd-num">TapPay 筆數</th><th className="pd-num">退款</th><th>需要處理</th></tr></thead>
+            <thead><tr><th>日期</th><th>結果</th><th className="pd-num">當天付款</th><th className="pd-num">當天金額</th><th className="pd-num">近 3 天比對</th><th className="pd-num">退款</th><th>需要處理</th></tr></thead>
             <tbody>
-              {runs.length === 0 && <tr><td colSpan={5} style={{ textAlign: "center", padding: 20, color: "var(--pd-muted)" }}>還沒有對帳紀錄</td></tr>}
+              {runs.length === 0 && <tr><td colSpan={7} style={{ textAlign: "center", padding: 20, color: "var(--pd-muted)" }}>還沒有對帳紀錄</td></tr>}
               {runs.map((r) => {
                 const s = r.summary ?? {};
                 const issues: string[] = s.issues ?? (s.error ? [`對帳失敗：${s.error}`] : []);
@@ -106,7 +114,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   <tr key={r.day}>
                     <td>{r.day}</td>
                     <td>{r.ok ? (issues.length ? "⚠️ 有異常" : "✅ 正常") : "❌ 失敗"}</td>
-                    <td className="pd-num">{s.tappayCount ?? "—"}</td>
+                    <td className="pd-num">{daily.get(r.day)?.n ?? 0} 筆</td>
+                    <td className="pd-num">{formatMoney(daily.get(r.day)?.sum ?? 0)}</td>
+                    <td className="pd-num" title="對帳時往回看 72 小時：TapPay 交易數（含失敗後重付）與系統一致的筆數">
+                      {s.tappayCount == null ? "—" : `一致 ${s.matched ?? "—"}／${s.tappayCount}`}</td>
                     <td className="pd-num">{s.refundsDetected?.length ?? "—"}</td>
                     <td style={{ maxWidth: 420 }}>{issues.length ? issues.slice(0, 5).map((x, i) => <div key={i} className="pd-label">{x}</div>) : "—"}</td>
                   </tr>
