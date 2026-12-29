@@ -4,7 +4,7 @@
 //   1 輸入車牌 → （只打數字或有誤差時）2 看照片選車 → 3 確認金額＋電子發票 → 付款 → 完成
 //   完整車牌只有一台 → 直接到 3；免費時間內／月租／已付款 → 直接顯示結果。
 import { useEffect, useState } from "react";
-import { validateInvoice, type InvoiceChoice } from "@/lib/invoice";
+import { isMobileBarcode, validateInvoice, type InvoiceChoice } from "@/lib/invoice";
 import type { PublicRates } from "@/lib/billing/publicRate";
 import { useTaxName } from "@/lib/useTaxName";
 import { TaxHint } from "@/components/TaxHint";
@@ -75,6 +75,18 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
   const [shownPlate, setShownPlate] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("mobile");
   const [barcode, setBarcode] = useState("");
+  /** 手機條碼即時檢查（12/29 業主：打錯要當場提醒，不要只是按不下去） */
+  const [barcodeState, setBarcodeState] = useState<"idle" | "checking" | "ok" | "not_found" | "unknown">("idle");
+  useEffect(() => {
+    if (!isMobileBarcode(barcode)) { setBarcodeState("idle"); return; }
+    let alive = true;
+    setBarcodeState("checking");
+    const t = setTimeout(async () => {
+      const r = await fetch(`/api/pay/barcode?code=${encodeURIComponent(barcode)}`).then((x) => x.json()).catch(() => null);
+      if (alive) setBarcodeState(r?.status === "ok" || r?.status === "not_found" ? r.status : "unknown");
+    }, 400);
+    return () => { alive = false; clearTimeout(t); };
+  }, [barcode]);
   const [loveCode, setLoveCode] = useState("");
   const [taxId, setTaxId] = useState("");
   const [title, setTitle] = useState("");
@@ -165,6 +177,7 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
     const c = choice();
     const problem = validateInvoice(c, { paperEnabled: false });
     if (problem) { setError(problem); return; }
+    if (c.kind === "mobile" && barcodeState === "not_found") { setError("查無此手機條碼，請確認輸入是否正確。"); return; }
     if (quote.expiresAt.getTime() < Date.now()) { await fetchQuote(quote.plate); setError("金額已重新計算，請確認後再付款。"); return; }
     setError(""); setStuckOrder(""); setInfo(""); setBusy(true);
     try { if (remember) localStorage.setItem(PREF_KEY, JSON.stringify(c)); else localStorage.removeItem(PREF_KEY); } catch { /* 略過 */ }
@@ -323,7 +336,9 @@ export function PayFlow({ rates, logoUrl, banner, methodNames, methodLogos = {},
             {tab === "mobile" && (
               <div><label className="pp-label" htmlFor="barcode">手機條碼載具</label>
                 <input id="barcode" className="pp-input pp-num" placeholder="/ABC+123" autoCapitalize="characters" autoComplete="off" maxLength={8}
-                  value={barcode} onChange={(e) => setBarcode(e.target.value.toUpperCase())} /></div>
+                  value={barcode} aria-describedby="barcode-hint"
+                  onChange={(e) => { setBarcode(toHalfWidth(e.target.value).toUpperCase().replace(/\s/g, "")); setError(""); }} />
+                <BarcodeHint id="barcode-hint" value={barcode} state={barcodeState} /></div>
             )}
             {tab === "company" && (
               <div style={{ display: "grid", gap: 12 }}>
@@ -400,4 +415,23 @@ function CarPhoto({ src }: { src: string | null }) {
   if (!src || failed) return <span className="pp-photo">沒有照片</span>;
   // eslint-disable-next-line @next/next/no-img-element
   return <img className="pp-photo" src={src} alt="入場時拍的照片" onError={() => setFailed(true)} />;
+}
+
+/** 全形英數、符號轉半形（手機輸入法常打出全形「／」） */
+function toHalfWidth(s: string) {
+  return s.replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, " ");
+}
+
+/** 手機條碼輸入框下方的即時提示 */
+function BarcodeHint({ id, value, state }: { id: string; value: string; state: "idle" | "checking" | "ok" | "not_found" | "unknown" }) {
+  const bad = { fontSize: 14, color: "var(--pp-red, #B42318)", margin: "6px 2px 0" } as const;
+  const note = { fontSize: 14, color: "var(--pp-grey)", margin: "6px 2px 0" } as const;
+  if (!value) return <p id={id} style={note}>格式：「/」加 7 碼，例如 /ABC+123</p>;
+  if (!value.startsWith("/")) return <p id={id} role="alert" style={bad}>手機條碼要以「/」開頭。</p>;
+  if (value.length < 8) return <p id={id} style={note}>還差 {8 - value.length} 碼</p>;
+  if (!isMobileBarcode(value)) return <p id={id} role="alert" style={bad}>格式不正確：「/」後面只能是數字、大寫英文或 + - .</p>;
+  if (state === "checking") return <p id={id} role="status" style={note}>確認條碼中…</p>;
+  if (state === "ok") return <p id={id} role="status" style={{ ...note, color: "var(--pp-teal, #0F766E)" }}>✓ 手機條碼正確</p>;
+  if (state === "not_found") return <p id={id} role="alert" style={bad}>查無此手機條碼，請確認輸入是否正確。</p>;
+  return <p id={id} style={note}>格式正確</p>;
 }

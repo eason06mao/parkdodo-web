@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbConfigured } from "@/lib/db";
 import { features } from "@/lib/features";
+import { BARCODE_NOT_FOUND_MSG, checkMobileBarcode } from "@/lib/einvoice/barcodeCheck";
 import { validateInvoice, type InvoiceChoice } from "@/lib/invoice";
 import { origin } from "@/lib/memberOAuth";
 import { checkout, PayError } from "@/lib/payments/parking";
@@ -14,6 +15,10 @@ export async function POST(req: Request) {
   if (!b?.quoteId || !b.invoice) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const problem = validateInvoice(b.invoice, { paperEnabled: features.cashKiosk });
   if (problem) return NextResponse.json({ error: "invalid_invoice", message: problem }, { status: 422 });
+  // 手機條碼：光貿明確說不存在才擋；查不到（故障）照常付款
+  if (b.invoice.kind === "mobile" && dbConfigured() && (await checkMobileBarcode(b.invoice.barcode)) === "not_found") {
+    return NextResponse.json({ error: "invalid_invoice", message: BARCODE_NOT_FOUND_MSG }, { status: 422 });
+  }
   const member = await currentMember();
   if (b.invoice.kind === "member" && !member) {
     return NextResponse.json({ error: "invalid_invoice", message: "存入會員載具需要先加入會員（LINE、Google 或手機一鍵登入），或改選其他發票方式。" }, { status: 422 });
