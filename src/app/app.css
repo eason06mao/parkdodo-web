@@ -185,3 +185,27 @@
 .pd-tech-page .pd-chip { background: #0F3440; color: #A5F3FC; }
 .pd-tech-page .pd-tech { border-radius: var(--pd-r-md); }
 .pd-tech-page .pd-kpi-value { text-shadow: 0 0 12px #22D3EE55; }
+/* 版面設定選單、淺色版圖表、線圖圖例（12/30） */
+.pd-layout-menu { position: relative; }
+.pd-layout-menu > summary { list-style: none; cursor: pointer; }
+.pd-layout-menu > summary::-webkit-details-marker { display: none; }
+.pd-layout-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: 260px; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--pd-surface); border: 1px solid var(--pd-line); border-radius: var(--pd-r-md); box-shadow: 0 12px 32px rgba(0,0,0,.25); color: var(--pd-ink); }
+.pd-layout-check { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; cursor: pointer; }
+.pd-layout-check input { width: 18px; height: 18px; accent-color: var(--pd-accent); }
+.pd-tech-legend { margin-top: -6px; }
+.pd-tech-chip i.pd-tech-line--muted { background: #93ABB5; box-shadow: none; }
+.pd-tech-chip i.pd-tech-line--dash { background: repeating-linear-gradient(90deg, #93ABB5 0 4px, transparent 4px 7px); box-shadow: none; margin-left: 6px; }
+.pd-tech--light { background: var(--pd-surface); border-color: var(--pd-line); color: var(--pd-ink); }
+.pd-tech--light .pd-tech-title { color: var(--pd-ink); font-family: var(--pd-font-serif); }
+.pd-tech--light .pd-tech-chip { background: var(--pd-neutral-tint); color: var(--pd-ink-2); }
+.pd-tech--light .pd-tech-chip b { color: var(--pd-ink); }
+.pd-tech--light .pd-tech-axis, .pd-tech--light .pd-tech-x { color: var(--pd-muted); }
+.pd-tech--light .pd-tech-area { border-bottom-color: var(--pd-line); }
+.pd-tech--light .pd-tech-grid { border-top-color: var(--pd-line-soft); }
+.pd-tech--light .pd-tech-val, .pd-tech--light .pd-tech-dot em { text-shadow: 0 0 3px #fff, 0 0 2px #fff; }
+.pd-tech--light .pd-tech-dot { background: #fff; }
+.pd-tech--light .pd-tech-toggle { border-color: var(--pd-line); }
+.pd-tech--light .pd-tech-toggle button { color: var(--pd-muted); }
+.pd-tech--light .pd-tech-toggle button[aria-pressed="true"] { background: var(--pd-accent-tint); color: var(--pd-accent-hover); }
+.pd-tech--light dt { color: var(--pd-muted); }
+.pd-tech--light dd { color: var(--pd-ink); }

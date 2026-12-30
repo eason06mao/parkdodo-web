@@ -8,7 +8,7 @@ import { Chip } from "@/components/Chip";
 import { buildAnalytics as getAnalytics } from "@/lib/mock/data";
 import { formatMinutes, formatMoney, signedPct } from "@/lib/format";
 import type { Period } from "@/lib/types";
-import { SiteBars } from "./SiteBars";
+import { SiteBars, useStored } from "./SiteBars";
 
 const PERIODS: { key: Period; label: string; unit: string }[] = [
   { key: "day", label: "日", unit: "每日" },
@@ -17,13 +17,29 @@ const PERIODS: { key: Period; label: string; unit: string }[] = [
   { key: "quarter", label: "季", unit: "每季" },
 ];
 const MIX_COLORS = ["var(--pd-chart-1)", "var(--pd-chart-2)", "var(--pd-chart-3)", "var(--pd-chart-4)", "var(--pd-chart-5)"];
-// 深色科技感：由暗到亮青色
-const HEAT = ["#10252F", "#0E4A5A", "#0E7490", "#06B6D4", "#67E8F9"];
+// 深色科技感：由暗到亮青色；淺色版沿用原本的綠
+const HEAT_DARK = ["#10252F", "#0E4A5A", "#0E7490", "#06B6D4", "#67E8F9"];
+const HEAT_LIGHT = ["#EEF5F3", "#B9DCD7", "#6FB3AA", "#2E8C82", "#0F5F58"];
+// 版面設定（12/30 業主：使用者自己調整）：可隱藏的區塊；設定記在這台電腦的瀏覽器
+const CARDS = [
+  { key: "kpi", label: "關鍵指標" }, { key: "rev", label: "營收趨勢" }, { key: "mix", label: "付款方式占比" },
+  { key: "veh", label: "車流量" }, { key: "site", label: "場站排行" }, { key: "heat", label: "進場熱力圖" },
+] as const;
 const DAYS = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"];
 
 // live：雲端資料庫的真實資料（12/25 起算），篩選改網址參數；沒有 live（本機開發）才用示範資料
 export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
   const router = useRouter();
+  const [theme, setTheme] = useStored<"dark" | "light">("pd.analytics.theme", "dark", ["dark", "light"]);
+  const light = theme === "light";
+  const HEAT = light ? HEAT_LIGHT : HEAT_DARK;
+  const [hiddenRaw, setHiddenRaw] = useStored<string>("pd.analytics.hidden", "", [""].concat(allSubsets()));
+  const hidden = new Set(hiddenRaw.split(",").filter(Boolean));
+  const show = (k: string) => !hidden.has(k);
+  const toggleCard = (k: string) => {
+    const next = new Set(hidden); if (next.has(k)) next.delete(k); else next.add(k);
+    setHiddenRaw(CARDS.map((c) => c.key).filter((x) => next.has(x)).join(","));
+  };
   const [demoPeriod, setDemoPeriod] = useState<Period>("month");
   const demo = useMemo(() => getAnalytics(demoPeriod), [demoPeriod]);
   const data = live ?? demo;
@@ -58,7 +74,7 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
   ];
 
   return (
-    <main className="pd-main pd-tech-page">
+    <main className={`pd-main${light ? "" : " pd-tech-page"}`}>
       <header className="pd-page-head">
         <div>
           <nav aria-label="路徑" className="pd-label"><Link href="/console">營運總覽</Link> ／ 營收與車輛戰情板</nav>
@@ -73,6 +89,23 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
           <div className="pd-field"><label htmlFor="to">迄</label><input id="to" type="date" className="pd-input" value={to} onChange={(e) => setTo(e.target.value)} min={from} /></div>
           {live && <button type="button" className="pd-btn pd-btn--primary" onClick={apply}>套用</button>}
           <button type="button" className="pd-btn">匯出報表</button>
+          <details className="pd-layout-menu">
+            <summary className="pd-btn">版面設定</summary>
+            <div className="pd-layout-panel" role="group" aria-label="版面設定">
+              <div className="pd-label">配色</div>
+              <div className="pd-segmented" role="group" aria-label="配色">
+                <button type="button" aria-pressed={!light} onClick={() => setTheme("dark")}>科技深色</button>
+                <button type="button" aria-pressed={light} onClick={() => setTheme("light")}>原本淺色</button>
+              </div>
+              <div className="pd-label" style={{ marginTop: 6 }}>顯示的區塊</div>
+              {CARDS.map((c) => (
+                <label key={c.key} className="pd-layout-check">
+                  <input type="checkbox" checked={show(c.key)} onChange={() => toggleCard(c.key)} />{c.label}
+                </label>
+              ))}
+              <p className="pd-label" style={{ margin: "6px 0 0" }}>設定只記在這台電腦的瀏覽器。圖表種類在各圖右上角切換。</p>
+            </div>
+          </details>
         </div>
       </header>
 
@@ -81,7 +114,7 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
         <Chip>{live ? "真實資料・2026/12/25 起算" : "示意資料（本機開發）"}</Chip>
       </div>
 
-      <section aria-label="關鍵指標" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
+      {show("kpi") && <section aria-label="關鍵指標" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
         {kpis.map((k) => (
           <div key={k.label} className="pd-card" style={{ padding: "18px 20px", containerType: "inline-size", minWidth: 0 }}>
             <div className="pd-label">{k.label}</div>
@@ -94,11 +127,11 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
             <div className={`pd-metric-delta ${k.good ? "pd-delta-good" : "pd-delta-bad"}`} style={{ marginTop: 8 }}>{k.delta}</div>
           </div>
         ))}
-      </section>
+      </section>}
 
       <div className="pd-grid pd-grid-3">
-        {live && live.bySite.length > 0 ? (
-          <SiteBars id="rev-h" title={`營收趨勢（${unit}）`} money totalLine="總營收" labels={data.points.map((p) => p.label)}
+        {show("rev") && (live && live.bySite.length > 0 ? (
+          <SiteBars id="rev-h" light={light} title={`營收趨勢（${unit}）`} money totalLine="總營收" labels={data.points.map((p) => p.label)}
             series={live.bySite.map((b) => ({ code: b.code, name: b.name, values: b.points.map((p) => p.revenue) }))} />
         ) : (
         <section aria-labelledby="rev-h" className="pd-card pd-span-2" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -126,9 +159,9 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
             </div>
           </div>
         </section>
-        )}
+        ))}
 
-        <section aria-labelledby="mix-h" className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        {show("mix") && <section aria-labelledby="mix-h" className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <h2 id="mix-h" className="pd-serif" style={{ margin: 0, fontSize: 18 }}>付款方式占比</h2>
           <div style={{ display: "flex", height: 14, borderRadius: 999, overflow: "hidden" }} aria-hidden="true">
             {data.paymentMix.map((m, i) => <div key={m.label} style={{ width: `${m.pct}%`, background: MIX_COLORS[i] }} />)}
@@ -142,10 +175,10 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
             ))}
           </ul>
           <p className="pd-label" style={{ margin: 0 }}>現金繳費機啟用後，會自動加入「現金」項目。</p>
-        </section>
+        </section>}
 
-        {live && live.bySite.length > 0 ? (
-          <SiteBars id="veh-h" title={`車流量（${unit}）`} legend2={["進場", "出場"]} height={200} labels={data.points.map((p) => p.label)}
+        {show("veh") && (live && live.bySite.length > 0 ? (
+          <SiteBars id="veh-h" light={light} title={`車流量（${unit}）`} legend2={["進場", "出場"]} height={200} labels={data.points.map((p) => p.label)}
             series={live.bySite.map((b) => ({ code: b.code, name: b.name, values: b.points.map((p) => p.entries), values2: b.points.map((p) => p.exits) }))}>
           <dl className="pd-grid pd-grid-3" style={{ gap: 12, margin: 0 }}>
             <div><dt className="pd-label">臨停占比</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>{data.transientShare}%</dd></div>
@@ -176,9 +209,9 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
             <div><dt className="pd-label">尖峰時段</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>{live ? live.peakText : "週五 18–20 時"}</dd></div>
           </dl>
         </section>
-        )}
+        ))}
 
-        <section aria-labelledby="site-h" className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        {show("site") && <section aria-labelledby="site-h" className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <h2 id="site-h" className="pd-serif" style={{ margin: 0, fontSize: 18 }}>場站排行</h2>
           {data.sites.map((s) => (
             <div key={s.name} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -187,10 +220,10 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
               <div className="pd-label">周轉率 <span className="pd-mono">{s.turnover}</span>・使用率 <span className="pd-mono">{s.occupancyPct}%</span></div>
             </div>
           ))}
-        </section>
+        </section>}
       </div>
 
-      <section aria-labelledby="heat-h" className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {show("heat") && <section aria-labelledby="heat-h" className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <h2 id="heat-h" className="pd-serif" style={{ margin: 0, fontSize: 18 }}>進場熱力圖（星期 × 時段）</h2>
           <div className="pd-label" style={{ display: "flex", alignItems: "center", gap: 8 }}>少<span style={{ display: "inline-flex", gap: 3 }}>{HEAT.map((c) => <span key={c} className="pd-swatch" style={{ background: c, margin: 0 }} />)}</span>多</div>
@@ -206,7 +239,15 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
             ))}
           </div>
         </div>
-      </section>
+      </section>}
     </main>
   );
+}
+
+/** 隱藏區塊設定的所有合法值（逗號串，依 CARDS 順序），防止讀到亂掉的設定 */
+function allSubsets(): string[] {
+  const keys = CARDS.map((c) => c.key);
+  const out: string[] = [];
+  for (let m = 1; m < 1 << keys.length; m++) out.push(keys.filter((_, i) => m & (1 << i)).join(","));
+  return out;
 }
