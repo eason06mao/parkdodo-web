@@ -8,6 +8,7 @@ import { Chip } from "@/components/Chip";
 import { buildAnalytics as getAnalytics } from "@/lib/mock/data";
 import { formatMinutes, formatMoney, signedPct } from "@/lib/format";
 import type { Period } from "@/lib/types";
+import { SiteBars } from "./SiteBars";
 
 const PERIODS: { key: Period; label: string; unit: string }[] = [
   { key: "day", label: "日", unit: "每日" },
@@ -95,6 +96,10 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
       </section>
 
       <div className="pd-grid pd-grid-3">
+        {live && live.bySite.length > 0 ? (
+          <SiteBars id="rev-h" title={`營收趨勢（${unit}）`} money labels={data.points.map((p) => p.label)}
+            series={live.bySite.map((b) => ({ code: b.code, name: b.name, values: b.points.map((p) => p.revenue) }))} />
+        ) : (
         <section aria-labelledby="rev-h" className="pd-card pd-span-2" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <h2 id="rev-h" className="pd-serif" style={{ margin: 0, fontSize: 18 }}>營收趨勢（{unit}）</h2>
@@ -120,6 +125,7 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
             </div>
           </div>
         </section>
+        )}
 
         <section aria-labelledby="mix-h" className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <h2 id="mix-h" className="pd-serif" style={{ margin: 0, fontSize: 18 }}>付款方式占比</h2>
@@ -137,6 +143,16 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
           <p className="pd-label" style={{ margin: 0 }}>現金繳費機啟用後，會自動加入「現金」項目。</p>
         </section>
 
+        {live && live.bySite.length > 0 ? (
+          <SiteBars id="veh-h" title={`車流量（${unit}）`} legend2={["進場", "出場"]} height={200} labels={data.points.map((p) => p.label)}
+            series={live.bySite.map((b) => ({ code: b.code, name: b.name, values: b.points.map((p) => p.entries), values2: b.points.map((p) => p.exits) }))}>
+          <dl className="pd-grid pd-grid-3" style={{ gap: 12, margin: 0 }}>
+            <div><dt className="pd-label">臨停占比</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>{data.transientShare}%</dd></div>
+            <div><dt className="pd-label">平均停留</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>{formatMinutes(data.avgStayMinutes)}</dd></div>
+            <div><dt className="pd-label">尖峰時段</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>{live ? live.peakText : "週五 18–20 時"}</dd></div>
+          </dl>
+          </SiteBars>
+        ) : (
         <section aria-labelledby="veh-h" className="pd-card pd-span-2" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <h2 id="veh-h" className="pd-serif" style={{ margin: 0, fontSize: 18 }}>車流量（{unit}）</h2>
@@ -159,6 +175,7 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
             <div><dt className="pd-label">尖峰時段</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>{live ? live.peakText : "週五 18–20 時"}</dd></div>
           </dl>
         </section>
+        )}
 
         <section aria-labelledby="site-h" className="pd-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <h2 id="site-h" className="pd-serif" style={{ margin: 0, fontSize: 18 }}>場站排行</h2>

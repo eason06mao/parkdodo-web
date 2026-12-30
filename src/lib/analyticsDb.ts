@@ -27,7 +27,8 @@ function label(period: Period, d: string): string {
   return `${y} Q${Math.floor((m - 1) / 3) + 1}`;
 }
 
-export type LiveAnalytics = AnalyticsData & { siteOptions: { code: string; name: string }[]; peakText: string; noPrev: boolean; site: string };
+export type SitePoint = { revenue: number; entries: number; exits: number };
+export type LiveAnalytics = AnalyticsData & { bySite: { code: string; name: string; points: SitePoint[] }[]; siteOptions: { code: string; name: string }[]; peakText: string; noPrev: boolean; site: string };
 
 /** 營收來源：線上付款（扣退款）＋現場現金（cash_receipts） */
 const REV = `(SELECT site_id, paid_at AS t, (amount - COALESCE(refunded_amount, 0)) AS amt, COALESCE(method, '其他') AS m, amount > 0 AS counted
@@ -53,24 +54,37 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
 
   // 營收（每期）
   const rev = (await db.query(
-    `SELECT to_char(date_trunc('${tr}', t AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, sum(amt)::bigint AS r, count(*)::int AS n
-       FROM ${REV} WHERE site_id = ANY($1) AND t >= $2 AND t < $3 GROUP BY 1`, [ids, start, end])).rows;
+    `SELECT to_char(date_trunc('${tr}', t AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, site_id::text AS s, sum(amt)::bigint AS r, count(*)::int AS n
+       FROM ${REV} WHERE site_id = ANY($1) AND t >= $2 AND t < $3 GROUP BY 1, 2`, [ids, start, end])).rows;
   // 進場、出場（每期）
   const ent = (await db.query(
-    `SELECT to_char(date_trunc('${tr}', entry_at AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, count(*)::int AS n FROM parking_sessions
-      WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided' AND session_type <> 'exempt' GROUP BY 1`, [ids, start, end])).rows;
+    `SELECT to_char(date_trunc('${tr}', entry_at AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, site_id::text AS s, count(*)::int AS n FROM parking_sessions
+      WHERE site_id = ANY($1) AND entry_at >= $2 AND entry_at < $3 AND status <> 'voided' AND session_type <> 'exempt' GROUP BY 1, 2`, [ids, start, end])).rows;
   const ext = (await db.query(
-    `SELECT to_char(date_trunc('${tr}', exit_at AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, count(*)::int AS n FROM parking_sessions
-      WHERE site_id = ANY($1) AND exit_at >= $2 AND exit_at < $3 AND status <> 'voided' AND session_type <> 'exempt' GROUP BY 1`, [ids, start, end])).rows;
+    `SELECT to_char(date_trunc('${tr}', exit_at AT TIME ZONE 'Asia/Taipei'), 'YYYY-MM-DD') AS b, site_id::text AS s, count(*)::int AS n FROM parking_sessions
+      WHERE site_id = ANY($1) AND exit_at >= $2 AND exit_at < $3 AND status <> 'voided' AND session_type <> 'exempt' GROUP BY 1, 2`, [ids, start, end])).rows;
 
   // 期別清單（從起點到迄日，每期一格，沒資料也顯示 0）
   const buckets = (await db.query(
     `SELECT to_char(g, 'YYYY-MM-DD') AS b FROM generate_series(date_trunc('${tr}', $1::timestamptz AT TIME ZONE 'Asia/Taipei'), date_trunc('${tr}', ($2::timestamptz - interval '1 second') AT TIME ZONE 'Asia/Taipei'), interval '${tr === "quarter" ? "3 months" : `1 ${tr}`}') AS g`,
     [start, end])).rows.map((r) => r.b as string);
   const key = (d: string) => d;
-  const revM = new Map(rev.map((r) => [key(r.b), Number(r.r)]));
-  const entM = new Map(ent.map((r) => [key(r.b), r.n]));
-  const extM = new Map(ext.map((r) => [key(r.b), r.n]));
+  // 依期別加總（全部場站）與依期別＋場站（12/30 業主：圖表要分南屯、沙鹿）
+  const sumBy = (rows: { b: string; s: string }[], v: (r: never) => number, site?: string) => {
+    const m = new Map<string, number>();
+    for (const r of rows) if (!site || r.s === site) m.set(key(r.b), (m.get(key(r.b)) ?? 0) + v(r as never));
+    return m;
+  };
+  const revV = (r: { r: string }) => Number(r.r);
+  const nV = (r: { n: number }) => r.n;
+  const revM = sumBy(rev, revV);
+  const entM = sumBy(ent, nV);
+  const extM = sumBy(ext, nV);
+  const bySite = sites.map((st) => {
+    const rM = sumBy(rev, revV, String(st.id)), eM = sumBy(ent, nV, String(st.id)), xM = sumBy(ext, nV, String(st.id));
+    return { code: st.code as string, name: st.name as string,
+      points: buckets.map((b) => ({ revenue: rM.get(b) ?? 0, entries: eM.get(b) ?? 0, exits: xM.get(b) ?? 0 })) };
+  });
   const points: MetricPoint[] = buckets.map((b) => ({
     label: label(period, b),
     transient: revM.get(key(b)) ?? 0, monthly: 0, merchant: 0, entries: entM.get(key(b)) ?? 0, exits: extM.get(key(b)) ?? 0,
@@ -148,7 +162,7 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
     paymentMix: mix.map((r) => ({ label: r.m, pct: Math.round((r.n / mixTotal) * 100) })),
     sites: siteRows.sort((a, b) => b.revenue - a.revenue),
     heatmap, transientShare: stay.share, avgStayMinutes: stay.m,
-    siteOptions: sites.map((s) => ({ code: s.code, name: s.name })),
+    siteOptions: sites.map((s) => ({ code: s.code, name: s.name })), bySite,
     peakText: peak.n ? `${DAYS[peak.d]} ${peak.h}–${peak.h + 1} 時` : "—",
     noPrev: prevStart < new Date(`${ANALYTICS_START}T00:00:00+08:00`).toISOString(), site: "",
   };
