@@ -17,3 +17,29 @@ export const TW_HOLIDAYS: string[] = [
   "2027-12-31",                                                   // 2028 開國紀念日補假（五）
 ];
 export const TW_WORKDAYS: string[] = [];
+
+/** 圖表標示用的假日短名（含落在週六日的節日；12/30 業主：日期下方標星期與節日） */
+export const TW_HOLIDAY_NAMES: Record<string, string> = {
+  "2026-12-25": "行憲紀念日",
+  "2027-01-01": "元旦",
+  "2027-02-04": "小年夜", "2027-02-05": "除夕", "2027-02-06": "初一", "2027-02-07": "初二",
+  "2027-02-08": "初三", "2027-02-09": "補假", "2027-02-10": "補假",
+  "2027-02-28": "和平紀念日", "2027-03-01": "和平補假",
+  "2027-04-04": "兒童節", "2027-04-05": "清明節", "2027-04-06": "兒童補假",
+  "2027-05-01": "勞動節", "2027-04-30": "勞動補假",
+  "2027-06-09": "端午節", "2027-09-15": "中秋節", "2027-09-28": "教師節",
+  "2027-10-10": "國慶日", "2027-10-11": "國慶補假", "2027-10-25": "光復節",
+  "2027-12-24": "行憲補假", "2027-12-31": "元旦補假",
+};
+
+export type DayKind = "weekday" | "weekend" | "holiday";
+/** 台北日期 YYYY-MM-DD → 星期、平日／週末／國定假日、節日名 */
+export function dayInfo(ymd: string): { weekday: string; kind: DayKind; name?: string } {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const w = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const weekday = "日一二三四五六"[w];
+  const name = TW_HOLIDAY_NAMES[ymd];
+  if (TW_WORKDAYS.includes(ymd)) return { weekday, kind: "weekday", name: "補班" };
+  if (TW_HOLIDAYS.includes(ymd) || name) return { weekday, kind: "holiday", name };
+  return { weekday, kind: w === 0 || w === 6 ? "weekend" : "weekday" };
+}

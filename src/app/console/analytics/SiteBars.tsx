@@ -6,6 +6,7 @@
 // 車流量：實心＝進場、空心（線圖時為虛線）＝出場。
 import { useEffect, useState } from "react";
 import { formatMoney } from "@/lib/format";
+import { dayInfo } from "@/lib/billing/holidays";
 
 export type ChartMode = "line" | "curve" | "combo";
 const MODES: { key: ChartMode; label: string }[] = [
@@ -27,12 +28,14 @@ export function useStored<T extends string>(key: string, initial: T, allowed: re
 
 const short = (n: string) => n.replace(/^台中|停車場$/g, "");
 
-export function SiteBars({ id, title, labels, series, money, legend2, height = 240, totalLine, light, children }: {
+export function SiteBars({ id, title, labels, series, money, legend2, height = 240, totalLine, light, dates, children }: {
   id: string; title: string; labels: string[]; series: SiteSeries[]; money?: boolean;
   /** 有第二組數值時（出場）的圖例文字，例：["進場", "出場"] */
   legend2?: [string, string]; height?: number;
   /** 總計線的名稱（例：「總營收」）；沒給就不畫總計 */
   totalLine?: string; light?: boolean; children?: React.ReactNode;
+  /** 每日統計時各期的日期（YYYY-MM-DD）：x 軸下方加星期與節日，週末／假日底色標示 */
+  dates?: string[];
 }) {
   const [mode, setMode] = useStored<ChartMode>(`pd.chart.${id}`, "combo", ["line", "curve", "combo"]);
   const pal = light ? LIGHT : DARK;
@@ -40,13 +43,15 @@ export function SiteBars({ id, title, labels, series, money, legend2, height = 2
   const n = labels.length;
   const sums = labels.map((_, i) => series.reduce((a, s) => a + (s.values[i] ?? 0), 0));
   const all = [...series.flatMap((s) => [...s.values, ...(s.values2 ?? [])]), ...(totalLine ? sums : [])];
-  const top = niceMax(Math.max(1, ...all));
+  const top = niceMax(Math.max(4, ...all));
   const toPts = (vals: number[]) => vals.map((v, i) => ({ x: ((i + 0.5) / n) * 100, y: 100 - (v / top) * 100, v }));
   const fmt = (v: number) => (money ? formatMoney(v) : String(v));
   const bars = mode === "combo";
   const curve = mode === "curve";
   const labelsOn = n <= 14;
   const total = (s: SiteSeries) => s.values.reduce((a, b) => a + b, 0);
+  const days = dates && dates.length === n ? dates.map(dayInfo) : null;
+  const wide = n <= 14;
 
   // 線條清單：線圖時每站一條（出場虛線），兩種都有總計線
   const lines: { key: string; pts: ReturnType<typeof toPts>; c: string; dash?: boolean; label: boolean; glow: boolean; fill?: boolean }[] = [];
@@ -72,11 +77,17 @@ export function SiteBars({ id, title, labels, series, money, legend2, height = 2
           </span>
         ))}
         {totalLine && <span className="pd-tech-chip"><i className="pd-tech-line" style={{ background: pal.total }} />{totalLine}<b>{money ? "NT$ " : ""}{fmt(sums.reduce((a, b) => a + b, 0))}</b></span>}
+        {days?.some((d) => d.kind !== "weekday") && (
+          <span className="pd-tech-chip pd-tech-chip--muted">
+            <i className="pd-tech-day--weekend" style={{ background: light ? "#B45309" : "#FDBA74", borderRadius: 2 }} />週末
+            <i style={{ background: light ? "#B42318" : "#BE123C", borderRadius: 2, marginLeft: 6 }} />國定假日
+          </span>
+        )}
         {legend2 && (bars
           ? <span className="pd-tech-chip pd-tech-chip--muted"><i className="pd-tech-solid" />{legend2[0]}<i className="pd-tech-hollow" />{legend2[1]}</span>
           : <span className="pd-tech-chip pd-tech-chip--muted"><i className="pd-tech-line pd-tech-line--muted" />{legend2[0]}<i className="pd-tech-line pd-tech-line--dash" />{legend2[1]}</span>)}
       </div>
-      <div className="pd-tech-plot" style={{ height }}>
+      <div className={`pd-tech-plot${days ? " pd-tech-plot--days" : ""}`} style={{ height }}>
         <div className="pd-tech-axis" aria-hidden="true">
           {[1, 0.75, 0.5, 0.25, 0].map((f) => <span key={f}>{fmt(Math.round(top * f))}</span>)}
         </div>
@@ -105,8 +116,8 @@ export function SiteBars({ id, title, labels, series, money, legend2, height = 2
             </span>
           )))}
           {labels.map((label, i) => (
-            <div key={label + i} className="pd-tech-group"
-              title={`${label}　${series.map((s) => `${short(s.name)} ${money ? "NT$ " : ""}${fmt(s.values[i] ?? 0)}${s.values2 ? `／出 ${s.values2[i] ?? 0}` : ""}`).join("　")}${totalLine ? `　${totalLine} ${money ? "NT$ " : ""}${fmt(sums[i])}` : ""}`}>
+            <div key={label + i} className={`pd-tech-group${days && days[i].kind !== "weekday" ? ` pd-tech-group--${days[i].kind}` : ""}`}
+              title={`${label}　${series.map((s) => `${short(s.name)} ${money ? "NT$ " : ""}${fmt(s.values[i] ?? 0)}${s.values2 ? `／出 ${s.values2[i] ?? 0}` : ""}`).join("　")}${totalLine ? `　${totalLine} ${money ? "NT$ " : ""}${fmt(sums[i])}` : ""}${days ? `　（週${days[i].weekday}${days[i].name ? `・${days[i].name}` : ""}）` : ""}`}>
               {bars && series.map((s, si) => {
                 const c = color(si);
                 const v = s.values[i] ?? 0;
@@ -120,7 +131,14 @@ export function SiteBars({ id, title, labels, series, money, legend2, height = 2
                   </div>
                 );
               })}
-              <span className="pd-tech-x">{label}</span>
+              <span className="pd-tech-x">
+                {label}
+                {days && (
+                  <span className={`pd-tech-day pd-tech-day--${days[i].kind}`}>
+                    {wide ? (days[i].name ?? `週${days[i].weekday}`) : (days[i].kind === "holiday" ? "休" : days[i].weekday)}
+                  </span>
+                )}
+              </span>
             </div>
           ))}
         </div>
