@@ -1,52 +1,80 @@
 "use client";
 
-// 戰情板的「分站」直條圖（12/30 業主：同一個面板分出南屯、沙鹿，要有科技感）。
-// 深色面板＋格線＋發光漸層柱；每一期每個場站一根（車流量：實心＝進場、空心＝出場）。
-// totalLine：加一條「總營收」折線，連接各期總和的端點，可切換直線／曲線（12/30 業主）。
-import { useState } from "react";
+// 戰情板的「分站」圖表（12/30 業主：同一個面板分出南屯、沙鹿，要有科技感）。
+// 三種圖（右上切換，記在這台電腦的瀏覽器）：
+//   直線圖＝每站一條線＋總計線，點跟點直接連；曲線圖＝同上但平滑；綜合圖＝每站一根柱＋總計線。
+// 車流量：實心＝進場、空心（線圖時為虛線）＝出場。
+import { useEffect, useState } from "react";
 import { formatMoney } from "@/lib/format";
 
-export const SITE_COLORS = ["#22D3EE", "#A78BFA", "#F59E0B", "#34D399"];
+export type ChartMode = "line" | "curve" | "combo";
+const MODES: { key: ChartMode; label: string }[] = [
+  { key: "line", label: "直線圖" }, { key: "curve", label: "曲線圖" }, { key: "combo", label: "綜合圖" },
+];
+const DARK = { sites: ["#22D3EE", "#A78BFA", "#F59E0B", "#34D399"], total: "#F8FAFC" };
+const LIGHT = { sites: ["#0E7490", "#7C3AED", "#B45309", "#047857"], total: "#1E2A32" };
 
 export interface SiteSeries { code: string; name: string; values: number[]; values2?: number[] }
 
-export function SiteBars({ id, title, labels, series, money, legend2, height = 240, totalLine, children }: {
+/** 瀏覽器記住的小設定；讀寫失敗（無痕模式等）就用預設值 */
+export function useStored<T extends string>(key: string, initial: T, allowed: readonly T[]): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(initial);
+  useEffect(() => {
+    try { const s = localStorage.getItem(key) as T | null; if (s && allowed.includes(s)) setV(s); } catch { /* 用預設值 */ }
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [v, (n: T) => { setV(n); try { localStorage.setItem(key, n); } catch { /* 不記也能用 */ } }];
+}
+
+const short = (n: string) => n.replace(/^台中|停車場$/g, "");
+
+export function SiteBars({ id, title, labels, series, money, legend2, height = 240, totalLine, light, children }: {
   id: string; title: string; labels: string[]; series: SiteSeries[]; money?: boolean;
   /** 有第二組數值時（出場）的圖例文字，例：["進場", "出場"] */
-  legend2?: [string, string]; height?: number; totalLine?: string; children?: React.ReactNode;
+  legend2?: [string, string]; height?: number;
+  /** 總計線的名稱（例：「總營收」）；沒給就不畫總計 */
+  totalLine?: string; light?: boolean; children?: React.ReactNode;
 }) {
-  const [curve, setCurve] = useState(true);
+  const [mode, setMode] = useStored<ChartMode>(`pd.chart.${id}`, "combo", ["line", "curve", "combo"]);
+  const pal = light ? LIGHT : DARK;
+  const color = (i: number) => pal.sites[i % pal.sites.length];
+  const n = labels.length;
   const sums = labels.map((_, i) => series.reduce((a, s) => a + (s.values[i] ?? 0), 0));
   const all = [...series.flatMap((s) => [...s.values, ...(s.values2 ?? [])]), ...(totalLine ? sums : [])];
   const top = niceMax(Math.max(1, ...all));
-  const pts = sums.map((v, i) => ({ x: ((i + 0.5) / labels.length) * 100, y: 100 - (v / top) * 100, v }));
+  const toPts = (vals: number[]) => vals.map((v, i) => ({ x: ((i + 0.5) / n) * 100, y: 100 - (v / top) * 100, v }));
   const fmt = (v: number) => (money ? formatMoney(v) : String(v));
-  const showValues = labels.length <= 14 && !totalLine;
+  const bars = mode === "combo";
+  const curve = mode === "curve";
+  const labelsOn = n <= 14;
   const total = (s: SiteSeries) => s.values.reduce((a, b) => a + b, 0);
 
+  // 線條清單：線圖時每站一條（出場虛線），兩種都有總計線
+  const lines: { key: string; pts: ReturnType<typeof toPts>; c: string; dash?: boolean; label: boolean; glow: boolean; fill?: boolean }[] = [];
+  if (!bars) series.forEach((s, i) => {
+    lines.push({ key: `${s.code}-a`, pts: toPts(s.values), c: color(i), label: labelsOn && !totalLine, glow: true });
+    if (s.values2) lines.push({ key: `${s.code}-b`, pts: toPts(s.values2), c: color(i), dash: true, label: false, glow: false });
+  });
+  if (totalLine) lines.push({ key: "total", pts: toPts(sums), c: pal.total, label: labelsOn, glow: true, fill: true });
+
   return (
-    <section aria-labelledby={id} className="pd-tech pd-span-2">
+    <section aria-labelledby={id} className={`pd-tech pd-span-2${light ? " pd-tech--light" : ""}`}>
       <div className="pd-tech-head">
         <h2 id={id} className="pd-tech-title">{title}</h2>
-        <div className="pd-tech-legend">
-          {series.map((s, i) => (
-            <span key={s.code} className="pd-tech-chip">
-              <i style={{ background: SITE_COLORS[i % SITE_COLORS.length], boxShadow: `0 0 8px ${SITE_COLORS[i % SITE_COLORS.length]}` }} />
-              {s.name.replace(/^台中|停車場$/g, "")}
-              <b>{money ? "NT$ " : ""}{fmt(total(s))}{money ? "" : " 次"}</b>
-            </span>
-          ))}
-          {totalLine && (
-            <span className="pd-tech-chip"><i className="pd-tech-line" />{totalLine}<b>{money ? "NT$ " : ""}{fmt(sums.reduce((a, b) => a + b, 0))}</b></span>
-          )}
-          {totalLine && (
-            <span className="pd-tech-toggle" role="group" aria-label="總營收線條樣式">
-              <button type="button" aria-pressed={!curve} onClick={() => setCurve(false)}>直線</button>
-              <button type="button" aria-pressed={curve} onClick={() => setCurve(true)}>曲線</button>
-            </span>
-          )}
-          {legend2 && <span className="pd-tech-chip pd-tech-chip--muted"><i className="pd-tech-solid" />{legend2[0]}<i className="pd-tech-hollow" />{legend2[1]}</span>}
-        </div>
+        <span className="pd-tech-toggle" role="group" aria-label="圖表種類">
+          {MODES.map((m) => <button key={m.key} type="button" aria-pressed={mode === m.key} onClick={() => setMode(m.key)}>{m.label}</button>)}
+        </span>
+      </div>
+      <div className="pd-tech-legend">
+        {series.map((s, i) => (
+          <span key={s.code} className="pd-tech-chip">
+            <i style={{ background: color(i), boxShadow: light ? "none" : `0 0 8px ${color(i)}` }} />
+            {short(s.name)}<b>{money ? "NT$ " : ""}{fmt(total(s))}{money ? "" : " 次"}</b>
+          </span>
+        ))}
+        {totalLine && <span className="pd-tech-chip"><i className="pd-tech-line" style={{ background: pal.total }} />{totalLine}<b>{money ? "NT$ " : ""}{fmt(sums.reduce((a, b) => a + b, 0))}</b></span>}
+        {legend2 && (bars
+          ? <span className="pd-tech-chip pd-tech-chip--muted"><i className="pd-tech-solid" />{legend2[0]}<i className="pd-tech-hollow" />{legend2[1]}</span>
+          : <span className="pd-tech-chip pd-tech-chip--muted"><i className="pd-tech-line pd-tech-line--muted" />{legend2[0]}<i className="pd-tech-line pd-tech-line--dash" />{legend2[1]}</span>)}
       </div>
       <div className="pd-tech-plot" style={{ height }}>
         <div className="pd-tech-axis" aria-hidden="true">
@@ -55,38 +83,40 @@ export function SiteBars({ id, title, labels, series, money, legend2, height = 2
         <div className="pd-tech-area" role="img"
           aria-label={`${title}：${series.map((s) => `${s.name} 合計 ${fmt(total(s))}`).join("，")}`}>
           {[0.25, 0.5, 0.75, 1].map((f) => <div key={f} className="pd-tech-grid" style={{ bottom: `${f * 100}%` }} />)}
-          {totalLine && pts.length > 0 && (
-            <>
-              <svg className="pd-tech-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor="#F8FAFC" stopOpacity="0.18" /><stop offset="1" stopColor="#F8FAFC" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path d={`${linePath(pts, curve)} L ${pts[pts.length - 1].x} 100 L ${pts[0].x} 100 Z`} fill={`url(#${id}-fill)`} />
-                <path d={linePath(pts, curve)} className="pd-tech-path" />
-              </svg>
-              {pts.map((p, i) => (
-                <span key={i} className="pd-tech-dot" style={{ left: `${p.x}%`, bottom: `${100 - p.y}%` }}>
-                  {labels.length <= 14 && p.v > 0 && <em>{fmt(p.v)}</em>}
-                </span>
+          {lines.length > 0 && n > 0 && (
+            <svg className="pd-tech-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor={pal.total} stopOpacity={light ? 0.1 : 0.18} /><stop offset="1" stopColor={pal.total} stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {lines.map((l) => (
+                <g key={l.key}>
+                  {l.fill && <path d={`${linePath(l.pts, curve)} L ${l.pts[n - 1].x} 100 L ${l.pts[0].x} 100 Z`} fill={`url(#${id}-fill)`} />}
+                  <path d={linePath(l.pts, curve)} className="pd-tech-path"
+                    style={{ stroke: l.c, strokeDasharray: l.dash ? "5 4" : undefined, strokeWidth: l.dash ? 1.8 : 2.5, filter: l.glow && !light ? `drop-shadow(0 0 4px ${l.c}AA)` : "none" }} />
+                </g>
               ))}
-            </>
+            </svg>
           )}
+          {lines.filter((l) => !l.dash).flatMap((l) => l.pts.map((p, i) => (
+            <span key={`${l.key}-${i}`} className="pd-tech-dot" style={{ left: `${p.x}%`, bottom: `${100 - p.y}%`, borderColor: l.c, boxShadow: light ? "none" : `0 0 8px ${l.c}CC` }}>
+              {l.label && p.v > 0 && <em style={{ color: l.c }}>{fmt(p.v)}</em>}
+            </span>
+          )))}
           {labels.map((label, i) => (
             <div key={label + i} className="pd-tech-group"
-              title={`${label}　${series.map((s) => `${s.name.replace(/^台中|停車場$/g, "")} ${money ? "NT$ " : ""}${fmt(s.values[i] ?? 0)}${s.values2 ? `／出 ${s.values2[i] ?? 0}` : ""}`).join("　")}`}>
-              {series.map((s, si) => {
-                const c = SITE_COLORS[si % SITE_COLORS.length];
+              title={`${label}　${series.map((s) => `${short(s.name)} ${money ? "NT$ " : ""}${fmt(s.values[i] ?? 0)}${s.values2 ? `／出 ${s.values2[i] ?? 0}` : ""}`).join("　")}${totalLine ? `　${totalLine} ${money ? "NT$ " : ""}${fmt(sums[i])}` : ""}`}>
+              {bars && series.map((s, si) => {
+                const c = color(si);
                 const v = s.values[i] ?? 0;
+                const v2 = s.values2?.[i] ?? 0;
                 return (
                   <div key={s.code} className="pd-tech-pair">
-                    <div className="pd-tech-bar" style={{ height: `${(v / top) * 100}%`, background: `linear-gradient(to top, ${c}22, ${c})`, boxShadow: v ? `0 0 14px ${c}66` : "none", borderTopColor: c, borderTopWidth: v ? 2 : 0 }}>
-                      {showValues && v > 0 && <span className="pd-tech-val" style={{ color: c }}>{fmt(v)}</span>}
+                    <div className="pd-tech-bar" style={{ height: `${(v / top) * 100}%`, background: `linear-gradient(to top, ${c}22, ${c})`, boxShadow: v && !light ? `0 0 14px ${c}66` : "none", borderTopColor: c, borderTopWidth: v ? 2 : 0 }}>
+                      {labelsOn && !totalLine && v > 0 && <span className="pd-tech-val" style={{ color: c }}>{fmt(v)}</span>}
                     </div>
-                    {s.values2 && (
-                      <div className="pd-tech-bar pd-tech-bar--hollow" style={{ height: `${((s.values2[i] ?? 0) / top) * 100}%`, borderColor: c, background: `${c}1A`, borderWidth: s.values2[i] ? 1.5 : 0 }} />
-                    )}
+                    {s.values2 && <div className="pd-tech-bar pd-tech-bar--hollow" style={{ height: `${(v2 / top) * 100}%`, borderColor: c, background: `${c}1A`, borderWidth: v2 ? 1.5 : 0 }} />}
                   </div>
                 );
               })}
