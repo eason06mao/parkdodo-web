@@ -149,3 +149,39 @@
 .pd-tech dd { color: #F2F8FA; }
 @keyframes pd-tech-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .pd-tech-bar { animation: none; } }
+
+.pd-tech-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
+.pd-tech-path { fill: none; stroke: #F8FAFC; stroke-width: 2.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px rgba(248,250,252,.7)); stroke-linejoin: round; stroke-linecap: round; }
+.pd-tech-dot { position: absolute; z-index: 2; width: 10px; height: 10px; margin: 0 0 -5px -5px; border-radius: 50%; background: #0B1A22; border: 2px solid #F8FAFC; box-shadow: 0 0 8px rgba(248,250,252,.8); pointer-events: none; }
+.pd-tech-dot em { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font: 600 12px var(--pd-font-mono); font-style: normal; color: #F8FAFC; white-space: nowrap; text-shadow: 0 0 6px #000, 0 0 2px #000; }
+.pd-tech-chip i.pd-tech-line { width: 16px; height: 3px; border-radius: 2px; background: #F8FAFC; box-shadow: 0 0 6px rgba(248,250,252,.8); }
+.pd-tech-toggle { display: inline-flex; border: 1px solid #2B4B58; border-radius: 999px; overflow: hidden; }
+.pd-tech-toggle button { font: inherit; font-size: 13px; padding: 5px 12px; min-height: 32px; background: transparent; color: #93ABB5; border: 0; cursor: pointer; }
+.pd-tech-toggle button[aria-pressed="true"] { background: #22D3EE22; color: #E6FBFF; }
+
+/* ── 戰情板整頁科技感（12/30 業主：科技感套到整個戰情板） ──
+   只在戰情板（.pd-tech-page）把設計系統的顏色變數換成深色版，其他頁面不受影響 */
+.pd-tech-page {
+  --pd-surface: #0E1F28; --pd-surface-sunk: #0B1A22; --pd-line: #1E3A47; --pd-line-soft: #16303B; --pd-line-input: #2B4B58;
+  --pd-ink: #EAF4F7; --pd-ink-2: #C4D7DE; --pd-muted: #8AA4AF; --pd-neutral-tint: #16303B;
+  --pd-accent: #22D3EE; --pd-accent-hover: #5EEAD4; --pd-accent-tint: #0F3440; --pd-danger: #F87171;
+  --pd-chart-1: #22D3EE; --pd-chart-2: #A78BFA; --pd-chart-3: #F59E0B; --pd-chart-4: #34D399; --pd-chart-5: #F472B6;
+  --pd-chart-ink: #22D3EE; --pd-chart-ink-2: #3B5966;
+  background: radial-gradient(140% 90% at 100% 0%, #10303B 0%, #0A1820 45%, #071219 100%);
+  color: var(--pd-ink); min-height: 100vh;
+}
+.pd-tech-page .pd-card { background: linear-gradient(160deg, #10252F 0%, #0B1A22 100%); border-color: #1E3A47; box-shadow: inset 0 1px 0 #ffffff08; }
+.pd-tech-page .pd-page-title, .pd-tech-page h2 { color: #F2F8FA; }
+.pd-tech-page .pd-label a { color: #5EEAD4; }
+.pd-tech-page .pd-mono { color: #F2F8FA; }
+.pd-tech-page .pd-delta-good { color: #34D399; }
+.pd-tech-page .pd-delta-bad { color: #F87171; }
+.pd-tech-page .pd-meter span { background: linear-gradient(90deg, #22D3EE, #A78BFA); box-shadow: 0 0 10px #22D3EE88; }
+.pd-tech-page .pd-input, .pd-tech-page .pd-select { background: #0B1A22; color: #EAF4F7; border-color: #2B4B58; color-scheme: dark; }
+.pd-tech-page .pd-segmented { background: #0B1A22; border: 1px solid #1E3A47; }
+.pd-tech-page .pd-segmented button[aria-pressed="true"] { background: #22D3EE22; color: #E6FBFF; }
+.pd-tech-page .pd-btn:not(.pd-btn--primary) { background: #0E1F28; color: #EAF4F7; border-color: #2B4B58; }
+.pd-tech-page .pd-btn--primary { background: #0891B2; border-color: #0891B2; color: #fff; }
+.pd-tech-page .pd-chip { background: #0F3440; color: #A5F3FC; }
+.pd-tech-page .pd-tech { border-radius: var(--pd-r-md); }
+.pd-tech-page .pd-kpi-value { text-shadow: 0 0 12px #22D3EE55; }
