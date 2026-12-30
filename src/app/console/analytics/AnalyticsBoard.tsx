@@ -17,7 +17,8 @@ const PERIODS: { key: Period; label: string; unit: string }[] = [
   { key: "quarter", label: "季", unit: "每季" },
 ];
 const MIX_COLORS = ["var(--pd-chart-1)", "var(--pd-chart-2)", "var(--pd-chart-3)", "var(--pd-chart-4)", "var(--pd-chart-5)"];
-const HEAT = ["#EEF5F3", "#B9DCD7", "#6FB3AA", "#2E8C82", "#0F5F58"];
+// 深色科技感：由暗到亮青色
+const HEAT = ["#10252F", "#0E4A5A", "#0E7490", "#06B6D4", "#67E8F9"];
 const DAYS = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"];
 
 // live：雲端資料庫的真實資料（12/25 起算），篩選改網址參數；沒有 live（本機開發）才用示範資料
@@ -57,7 +58,7 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
   ];
 
   return (
-    <main className="pd-main">
+    <main className="pd-main pd-tech-page">
       <header className="pd-page-head">
         <div>
           <nav aria-label="路徑" className="pd-label"><Link href="/console">營運總覽</Link> ／ 營收與車輛戰情板</nav>
@@ -87,7 +88,7 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
             <div style={{ marginTop: 8, display: "flex", alignItems: "baseline", gap: 6, whiteSpace: "nowrap" }}>
               {k.pre && <span className="pd-label">{k.pre}</span>}
               {/* 字級跟著卡片寬度縮放（cqi），數字永遠維持一行 */}
-              <span className="pd-mono" style={{ fontSize: "clamp(20px, 13cqi, var(--pd-fs-metric-sm))", fontWeight: 600 }}>{k.value}</span>
+              <span className="pd-mono pd-kpi-value" style={{ fontSize: "clamp(20px, 13cqi, var(--pd-fs-metric-sm))", fontWeight: 600 }}>{k.value}</span>
               {k.unit && <span className="pd-label">{k.unit}</span>}
             </div>
             <div className={`pd-metric-delta ${k.good ? "pd-delta-good" : "pd-delta-bad"}`} style={{ marginTop: 8 }}>{k.delta}</div>
@@ -97,7 +98,7 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
 
       <div className="pd-grid pd-grid-3">
         {live && live.bySite.length > 0 ? (
-          <SiteBars id="rev-h" title={`營收趨勢（${unit}）`} money labels={data.points.map((p) => p.label)}
+          <SiteBars id="rev-h" title={`營收趨勢（${unit}）`} money totalLine="總營收" labels={data.points.map((p) => p.label)}
             series={live.bySite.map((b) => ({ code: b.code, name: b.name, values: b.points.map((p) => p.revenue) }))} />
         ) : (
         <section aria-labelledby="rev-h" className="pd-card pd-span-2" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
