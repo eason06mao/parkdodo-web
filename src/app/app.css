@@ -209,3 +209,16 @@
 .pd-tech--light .pd-tech-toggle button[aria-pressed="true"] { background: var(--pd-accent-tint); color: var(--pd-accent-hover); }
 .pd-tech--light dt { color: var(--pd-muted); }
 .pd-tech--light dd { color: var(--pd-ink); }
+/* x 軸星期與節日（12/30）：週末橘、國定假日紅底標籤；該欄淡色底 */
+.pd-tech-plot--days { padding-bottom: 46px; }
+.pd-tech-plot--days .pd-tech-x { bottom: auto; top: calc(100% + 6px); }
+.pd-tech-day { display: block; margin: 3px auto 0; width: max-content; max-width: calc(100% + 8px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 11px var(--pd-font-sans); color: #8AA4AF; }
+.pd-tech-day--weekend { color: #FDBA74; }
+.pd-tech-day--holiday { color: #FFE4E6; background: #BE123C; padding: 1px 6px; border-radius: 999px; font-weight: 600; }
+.pd-tech-group--weekend { background: linear-gradient(to top, #FDBA7414, transparent 85%); }
+.pd-tech-group--holiday { background: linear-gradient(to top, #F43F5E26, transparent 90%); box-shadow: inset 0 -2px 0 #F43F5E; }
+.pd-tech--light .pd-tech-day { color: var(--pd-muted); }
+.pd-tech--light .pd-tech-day--weekend { color: #B45309; }
+.pd-tech--light .pd-tech-day--holiday { color: #fff; background: #B42318; }
+.pd-tech--light .pd-tech-group--weekend { background: linear-gradient(to top, #FBF0E4, transparent 85%); }
+.pd-tech--light .pd-tech-group--holiday { background: linear-gradient(to top, #FBEAE8, transparent 90%); box-shadow: inset 0 -2px 0 #B42318; }

@@ -28,7 +28,7 @@ function label(period: Period, d: string): string {
 }
 
 export type SitePoint = { revenue: number; entries: number; exits: number };
-export type LiveAnalytics = AnalyticsData & { bySite: { code: string; name: string; points: SitePoint[] }[]; siteOptions: { code: string; name: string }[]; peakText: string; noPrev: boolean; site: string };
+export type LiveAnalytics = AnalyticsData & { dates: string[]; bySite: { code: string; name: string; points: SitePoint[] }[]; siteOptions: { code: string; name: string }[]; peakText: string; noPrev: boolean; site: string };
 
 /** 營收來源：線上付款（扣退款）＋現場現金（cash_receipts） */
 const REV = `(SELECT site_id, paid_at AS t, (amount - COALESCE(refunded_amount, 0)) AS amt, COALESCE(method, '其他') AS m, amount > 0 AS counted
@@ -162,7 +162,7 @@ export async function loadAnalytics(siteCodes: string[], period: Period, fromIn:
     paymentMix: mix.map((r) => ({ label: r.m, pct: Math.round((r.n / mixTotal) * 100) })),
     sites: siteRows.sort((a, b) => b.revenue - a.revenue),
     heatmap, transientShare: stay.share, avgStayMinutes: stay.m,
-    siteOptions: sites.map((s) => ({ code: s.code, name: s.name })), bySite,
+    siteOptions: sites.map((s) => ({ code: s.code, name: s.name })), bySite, dates: buckets,
     peakText: peak.n ? `${DAYS[peak.d]} ${peak.h}–${peak.h + 1} 時` : "—",
     noPrev: prevStart < new Date(`${ANALYTICS_START}T00:00:00+08:00`).toISOString(), site: "",
   };

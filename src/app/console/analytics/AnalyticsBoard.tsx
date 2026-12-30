@@ -131,7 +131,7 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
 
       <div className="pd-grid pd-grid-3">
         {show("rev") && (live && live.bySite.length > 0 ? (
-          <SiteBars id="rev-h" light={light} title={`營收趨勢（${unit}）`} money totalLine="總營收" labels={data.points.map((p) => p.label)}
+          <SiteBars id="rev-h" light={light} dates={period === "day" ? live.dates : undefined} title={`營收趨勢（${unit}）`} money totalLine="總營收" labels={data.points.map((p) => p.label)}
             series={live.bySite.map((b) => ({ code: b.code, name: b.name, values: b.points.map((p) => p.revenue) }))} />
         ) : (
         <section aria-labelledby="rev-h" className="pd-card pd-span-2" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -178,7 +178,7 @@ export function AnalyticsBoard({ live }: { live?: LiveAnalytics }) {
         </section>}
 
         {show("veh") && (live && live.bySite.length > 0 ? (
-          <SiteBars id="veh-h" light={light} title={`車流量（${unit}）`} legend2={["進場", "出場"]} height={200} labels={data.points.map((p) => p.label)}
+          <SiteBars id="veh-h" light={light} dates={period === "day" ? live.dates : undefined} title={`車流量（${unit}）`} legend2={["進場", "出場"]} height={200} labels={data.points.map((p) => p.label)}
             series={live.bySite.map((b) => ({ code: b.code, name: b.name, values: b.points.map((p) => p.entries), values2: b.points.map((p) => p.exits) }))}>
           <dl className="pd-grid pd-grid-3" style={{ gap: 12, margin: 0 }}>
             <div><dt className="pd-label">臨停占比</dt><dd className="pd-mono" style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>{data.transientShare}%</dd></div>
